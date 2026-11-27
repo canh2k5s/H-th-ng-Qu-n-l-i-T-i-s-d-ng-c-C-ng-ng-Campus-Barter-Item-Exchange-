@@ -1,0 +1,137 @@
+﻿@{
+    var userId = Context.Session.GetInt32("UserId");
+    var hoTen = Context.Session.GetString("HoTen");
+    var vaiTroId = Context.Session.GetInt32("VaiTroId");
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+
+    // View nào tự hiển thị thông báo thì đặt ViewData["TuHienThongBao"] = true để layout không hiện lại
+    bool viewTuHienThongBao = ViewData["TuHienThongBao"] as bool? ?? false;
+
+    string Active(string c, params string[] actions)
+    {
+        var okController = string.Equals(controller, c, StringComparison.OrdinalIgnoreCase);
+        var okAction = actions.Length == 0 || actions.Any(a => string.Equals(a, action, StringComparison.OrdinalIgnoreCase));
+        return okController && okAction ? "active" : "";
+    }
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Campus Barter</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/css/campusbarter.css" rel="stylesheet" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="cb-body">
+
+    <nav class="navbar navbar-expand-lg cb-navbar sticky-top">
+        <div class="container">
+            <a class="navbar-brand cb-brand" asp-controller="MonDo" asp-action="Index">
+                <i class="bi bi-recycle"></i> Campus<span>Barter</span>
+            </a>
+
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#cbNav" aria-controls="cbNav" aria-expanded="false" aria-label="Mở menu">
+                <i class="bi bi-list fs-2"></i>
+            </button>
+
+            <div class="collapse navbar-collapse" id="cbNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                    <li class="nav-item">
+                        <a class="nav-link cb-link @Active("MonDo", "Index", "ChiTiet")" asp-controller="MonDo" asp-action="Index">
+                            <i class="bi bi-compass"></i> Khám phá
+                        </a>
+                    </li>
+                    @if (userId != null && vaiTroId == 2)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link cb-link @Active("MonDo", "Create")" asp-controller="MonDo" asp-action="Create">
+                                <i class="bi bi-plus-circle"></i> Đăng món
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link cb-link @Active("MonDo", "CuaToi", "Edit", "Delete")" asp-controller="MonDo" asp-action="CuaToi">
+                                <i class="bi bi-box-seam"></i> Kho đồ của tôi
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link cb-link @Active("DeNghi")" asp-controller="DeNghi" asp-action="Index">
+                                <i class="bi bi-arrow-left-right"></i> Đề nghị trao đổi
+                            </a>
+                        </li>
+                    }
+                </ul>
+
+                <div class="d-flex align-items-lg-center flex-column flex-lg-row gap-2">
+                    @if (userId != null)
+                    {
+                        @if (vaiTroId == 1)
+                        {
+                            <a class="btn btn-sm cb-btn-primary" asp-controller="Admin" asp-action="Index">
+                                <i class="bi bi-speedometer2"></i> Quay lại trang Admin
+                            </a>
+                        }
+
+                        <a class="cb-user text-decoration-none" asp-controller="TaiKhoan" asp-action="HoSo" title="Hồ sơ cá nhân">
+                            <span class="cb-avatar">@((hoTen ?? "?").Trim().Substring(0, 1).ToUpper())</span>
+                            <span class="cb-user-name">@hoTen</span>
+                        </a>
+                        <a class="btn btn-sm cb-btn-logout" asp-controller="TaiKhoan" asp-action="DangXuat">
+                            <i class="bi bi-box-arrow-right"></i> Đăng xuất
+                        </a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-sm cb-btn-outline" asp-controller="TaiKhoan" asp-action="DangNhap">Đăng nhập</a>
+                        <a class="btn btn-sm cb-btn-primary" asp-controller="TaiKhoan" asp-action="DangKy">Đăng ký</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container cb-main">
+        @if (!viewTuHienThongBao)
+        {
+            if (TempData["ThanhCong"] != null)
+            {
+                <div class="alert cb-alert cb-alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            if (TempData["ThongBao"] != null)
+            {
+                <div class="alert cb-alert cb-alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+            if (TempData["Loi"] != null)
+            {
+                <div class="alert cb-alert cb-alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            }
+        }
+
+        @RenderBody()
+    </main>
+
+    <footer class="cb-footer">
+        <div class="container text-center">
+            <small>© @DateTime.Now.Year Campus Barter — Trao đổi đồ cũ, lan tỏa sống xanh trong trường.</small>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

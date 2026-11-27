@@ -1,0 +1,68 @@
+@model CampusBarter.Models.NguoiDung
+@{
+    ViewData["Title"] = "Xóa người dùng";
+    var chuCai = string.IsNullOrWhiteSpace(Model.HoTen) ? "?" : Model.HoTen.Trim().Substring(0, 1).ToUpper();
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+        <div class="cb-card cb-static p-3 p-md-4">
+            <div class="text-center mb-3">
+                <i class="bi bi-person-x text-danger" style="font-size:2.6rem"></i>
+                <h5 class="fw-bold mt-2 mb-1">Bạn chắc chắn muốn xóa người dùng này?</h5>
+                <p class="text-muted small mb-0">Hành động này không thể hoàn tác.</p>
+            </div>
+
+            @if (ViewBag.Loi != null)
+            {
+                <div class="alert cb-alert cb-alert-danger" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@ViewBag.Loi
+                </div>
+            }
+
+            <div class="d-flex align-items-center gap-3 p-3 mb-3" style="background:#F8FAFC;border:1px solid var(--cb-border);border-radius:12px">
+                <div class="adm-avatar" style="width:52px;height:52px;font-size:1.25rem">@chuCai</div>
+                <div>
+                    <div class="fw-bold">@Model.HoTen</div>
+                    <div class="small text-muted">@Model.Email</div>
+                </div>
+            </div>
+
+            <dl class="row mb-3">
+                <dt class="col-sm-4 text-muted fw-semibold">Mã người dùng</dt>
+                <dd class="col-sm-8">#@Model.UserId</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Số điện thoại</dt>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.SoDienThoai) ? "—" : Model.SoDienThoai)</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Khu vực</dt>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.KhuVuc) ? "—" : Model.KhuVuc)</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Vai trò</dt>
+                <dd class="col-sm-8">@(Model.VaiTro?.TenVaiTro ?? (Model.VaiTroId == 1 ? "Admin" : "User"))</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Trạng thái</dt>
+                <dd class="col-sm-8">
+                    @if (Model.TrangThai)
+                    {
+                        <span class="badge cb-badge cb-badge-on">Hoạt động</span>
+                    }
+                    else
+                    {
+                        <span class="badge cb-badge cb-badge-locked">Đã khóa</span>
+                    }
+                </dd>
+            </dl>
+
+            <div class="alert alert-warning small" role="alert">
+                <i class="bi bi-exclamation-triangle me-1"></i>
+                Nếu người dùng đã đăng món đồ hoặc có giao dịch, việc xóa có thể bị từ chối hoặc làm mất dữ liệu liên quan.
+                Bạn nên <strong>khóa tài khoản</strong> (nút Sửa, tắt "Tài khoản hoạt động") thay vì xóa.
+            </div>
+
+            <form asp-controller="NguoiDung" asp-action="Delete" asp-route-id="@Model.UserId" method="post" class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger px-4"><i class="bi bi-trash"></i> Xác nhận xóa</button>
+                <a class="btn btn-light border" asp-controller="NguoiDung" asp-action="Index">Hủy</a>
+                <a class="btn cb-btn-outline ms-auto" asp-controller="NguoiDung" asp-action="Edit" asp-route-id="@Model.UserId">
+                    <i class="bi bi-lock"></i> Sửa / khóa
+                </a>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,235 @@
+@model IEnumerable<CampusBarter.Models.MonDo>
+@{
+    ViewData["Title"] = "Quản lý món đồ";
+    ViewData["TuHienThongBao"] = true;   // view tự hiển thị thông báo, layout không hiện lại
+
+    var ds = Model?.ToList() ?? new List<CampusBarter.Models.MonDo>();
+    var danhMucs = ViewBag.DanhSachDanhMuc as List<CampusBarter.Models.DanhMuc> ?? new();
+    int? dmId = ViewBag.DanhMucId as int?;
+    string ttLoc = ViewBag.TrangThai as string ?? "";
+    string tuKhoa = ViewBag.TuKhoa as string ?? "";
+
+    var trangThais = new[] { "ChoDuyet", "DangHienThi", "DangGiaoDich", "DaTraoDoi", "DaTang", "TuChoi", "An" };
+    var khoa = new[] { "DangGiaoDich", "DaTraoDoi", "DaTang" };
+
+    string NhanTrangThai(string? tt) => tt switch
+    {
+        "ChoDuyet" => "Chờ duyệt",
+        "DangHienThi" => "Đang hiển thị",
+        "DangGiaoDich" => "Đang giao dịch",
+        "DaTraoDoi" => "Đã trao đổi",
+        "DaTang" => "Đã tặng",
+        "TuChoi" => "Bị từ chối",
+        "An" => "Đã ẩn",
+        _ => tt ?? ""
+    };
+
+    string BadgeClass(string? tt) => tt switch
+    {
+        "ChoDuyet" => "am-st-choduyet",
+        "DangHienThi" => "am-st-danghienthi",
+        "DangGiaoDich" => "am-st-danggiaodich",
+        "DaTraoDoi" => "am-st-datraodoi",
+        "DaTang" => "am-st-datang",
+        "TuChoi" => "am-st-tuchoi",
+        "An" => "am-st-an",
+        _ => "am-st-an"
+    };
+}
+
+@section Styles {
+    <style>
+        .am-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .am-card .card-header {
+            background: #fff; border-bottom: 2px solid #10B981; font-weight: 600; color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .am-filter .form-control:focus, .am-filter .form-select:focus {
+            border-color: #10B981; box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .2);
+        }
+        .am-btn { background: #10B981; border-color: #10B981; color: #fff; }
+        .am-btn:hover { background: #059669; border-color: #059669; color: #fff; }
+        .am-table th { color: #64748B; font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+        .am-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .am-tag-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .am-tag-chotang { background: #D1FAE5; color: #047857; }
+        .am-st-choduyet { background: #FEF3C7; color: #92400E; }
+        .am-st-danghienthi { background: #D1FAE5; color: #065F46; }
+        .am-st-danggiaodich { background: #EDE9FE; color: #5B21B6; }
+        .am-st-datraodoi { background: #DBEAFE; color: #1E40AF; }
+        .am-st-datang { background: #CCFBF1; color: #0F766E; }
+        .am-st-tuchoi { background: #FEE2E2; color: #991B1B; }
+        .am-st-an { background: #F1F5F9; color: #64748B; }
+        .am-empty { text-align: center; padding: 2.5rem 1rem; color: #64748B; }
+        .am-empty i { font-size: 3rem; color: #A7F3D0; }
+    </style>
+}
+
+@if (TempData["ThanhCong"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<!-- Thanh lọc -->
+<div class="card am-card mb-4">
+    <div class="card-body">
+        <form method="get" asp-controller="AdminMonDo" asp-action="Index" class="row g-2 align-items-end am-filter">
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1" for="danhMucId">Danh mục</label>
+                <select class="form-select" id="danhMucId" name="danhMucId">
+                    <option value="">Tất cả danh mục</option>
+                    @foreach (var dm in danhMucs)
+                    {
+                        <option value="@dm.DanhMucId" selected="@(dmId == dm.DanhMucId)">@dm.TenDanhMuc</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted mb-1" for="trangThai">Trạng thái</label>
+                <select class="form-select" id="trangThai" name="trangThai">
+                    <option value="">Tất cả trạng thái</option>
+                    @foreach (var tt in trangThais)
+                    {
+                        <option value="@tt" selected="@(ttLoc == tt)">@NhanTrangThai(tt)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small text-muted mb-1" for="tuKhoa">Từ khóa</label>
+                <input type="text" class="form-control" id="tuKhoa" name="tuKhoa" value="@tuKhoa"
+                       placeholder="Tên món đồ…" />
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn am-btn flex-grow-1"><i class="bi bi-funnel"></i> Lọc</button>
+                <a class="btn btn-outline-secondary" asp-controller="AdminMonDo" asp-action="Index" title="Xóa bộ lọc">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bảng món đồ -->
+<div class="card am-card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-box-seam me-2"></i>Danh sách món đồ</span>
+        <span class="badge rounded-pill" style="background:#059669;">@ds.Count</span>
+    </div>
+    <div class="card-body p-0">
+        @if (!ds.Any())
+        {
+            <div class="am-empty">
+                <i class="bi bi-inbox"></i>
+                <h6 class="fw-bold text-dark mt-3 mb-1">Không có món đồ nào</h6>
+                <div>Thử đổi bộ lọc hoặc từ khóa khác.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 am-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã</th>
+                            <th>Tên món đồ</th>
+                            <th>Danh mục</th>
+                            <th>Người đăng</th>
+                            <th>Hình thức</th>
+                            <th>Độ mới</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in ds)
+                        {
+                            bool traoDoi = item.HinhThuc == "TraoDoi";
+                            bool biKhoa = khoa.Contains(item.TrangThai);
+                            <tr>
+                                <td class="ps-4 text-muted">#@item.MonDoId</td>
+                                <td>
+                                    <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@item.MonDoId"
+                                       class="fw-semibold text-decoration-none" style="color:#0F172A;">@item.TenMonDo</a>
+                                </td>
+                                <td>@(item.DanhMuc?.TenDanhMuc ?? "—")</td>
+                                <td>@(item.NguoiDung?.HoTen ?? "—")</td>
+                                <td>
+                                    <span class="badge am-tag @(traoDoi ? "am-tag-traodoi" : "am-tag-chotang")">
+                                        <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i>
+                                        @(traoDoi ? "Trao đổi" : "Cho tặng")
+                                    </span>
+                                </td>
+                                <td>@item.PhanTramDoMoi%</td>
+                                <td><span class="badge am-tag @BadgeClass(item.TrangThai)">@NhanTrangThai(item.TrangThai)</span></td>
+                                <td class="text-end pe-4">
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        @if (!biKhoa)
+                                        {
+                                            if (item.TrangThai != "DangHienThi")
+                                            {
+                                                <form asp-controller="AdminMonDo" asp-action="DoiTrangThai" method="post" class="m-0"
+                                                      onsubmit="return confirm('Cho phép món đồ này hiển thị công khai?');">
+                                                    <input type="hidden" name="id" value="@item.MonDoId" />
+                                                    <input type="hidden" name="trangThai" value="DangHienThi" />
+                                                    <button type="submit" class="btn btn-sm am-btn" title="Hiển thị">
+                                                        <i class="bi bi-eye"></i> Hiển thị
+                                                    </button>
+                                                </form>
+                                            }
+                                            if (item.TrangThai != "An")
+                                            {
+                                                <form asp-controller="AdminMonDo" asp-action="DoiTrangThai" method="post" class="m-0"
+                                                      onsubmit="return confirm('Ẩn món đồ này khỏi trang công khai?');">
+                                                    <input type="hidden" name="id" value="@item.MonDoId" />
+                                                    <input type="hidden" name="trangThai" value="An" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="Ẩn">
+                                                        <i class="bi bi-eye-slash"></i> Ẩn
+                                                    </button>
+                                                </form>
+                                            }
+                                            if (item.TrangThai != "TuChoi")
+                                            {
+                                                <form asp-controller="AdminMonDo" asp-action="DoiTrangThai" method="post" class="m-0"
+                                                      onsubmit="return confirm('Từ chối món đồ này?');">
+                                                    <input type="hidden" name="id" value="@item.MonDoId" />
+                                                    <input type="hidden" name="trangThai" value="TuChoi" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-warning" title="Từ chối">
+                                                        <i class="bi bi-x-circle"></i> Từ chối
+                                                    </button>
+                                                </form>
+                                            }
+                                        }
+                                        <form asp-controller="AdminMonDo" asp-action="Delete" method="post" class="m-0"
+                                              onsubmit="return confirm('Xóa vĩnh viễn món đồ &quot;@item.TenMonDo&quot;? Hành động này không thể hoàn tác.');">
+                                            <input type="hidden" name="id" value="@item.MonDoId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
+                                                <i class="bi bi-trash"></i> Xóa
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

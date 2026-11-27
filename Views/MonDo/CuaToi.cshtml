@@ -1,0 +1,155 @@
+@model IEnumerable<CampusBarter.Models.MonDo>
+@using CampusBarter.Models
+@{
+    ViewData["Title"] = "Kho đồ của tôi";
+
+    var ds = (Model ?? Enumerable.Empty<MonDo>()).OrderByDescending(m => m.MonDoId).ToList();
+    int soDangHienThi = ds.Count(m => m.TrangThai == "DangHienThi");
+    int soChoDuyet = ds.Count(m => m.TrangThai == "ChoDuyet");
+
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'>" +
+              "<rect width='96' height='96' fill='#D1FAE5'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'>" +
+              "<path d='M30 38 L48 28 L66 38 L66 58 L48 68 L30 58 Z'/><path d='M30 38 L48 48 L66 38'/><path d='M48 48 L48 68'/></g></svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;   // chỉnh lại nếu bạn lưu ảnh ở thư mục khác
+    }
+
+    string NhanTrangThai(string tt) => tt switch
+    {
+        "ChoDuyet" => "Chờ duyệt",
+        "DangHienThi" => "Đang hiển thị",
+        "DangGiaoDich" => "Đang giao dịch",
+        "DaTraoDoi" => "Đã trao đổi",
+        "DaTang" => "Đã tặng",
+        "TuChoi" => "Bị từ chối",
+        "An" => "Đã ẩn",
+        _ => tt
+    };
+
+    string MauTienTrinh(int p) => p >= 70 ? "#10B981" : (p >= 40 ? "#F59E0B" : "#F97316");
+}
+
+@section Styles {
+    <style>
+        .kd-progress { height: 6px; border-radius: 999px; background: #E2E8F0; min-width: 90px; }
+        .kd-progress > div { height: 100%; border-radius: 999px; }
+        .kd-chip { background: #fff; border: 1px solid var(--cb-border); border-radius: 999px; padding: .3rem .85rem; font-size: .85rem; font-weight: 600; color: var(--cb-muted); }
+        .kd-chip b { color: var(--cb-text); }
+        .kd-actions { min-width: 250px; }
+    </style>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-box-seam text-success"></i> Kho đồ của tôi</h3>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <span class="kd-chip">Tổng <b>@ds.Count</b> món</span>
+            <span class="kd-chip">Đang hiển thị <b>@soDangHienThi</b></span>
+            <span class="kd-chip">Chờ duyệt <b>@soChoDuyet</b></span>
+        </div>
+    </div>
+    <a class="btn cb-btn-primary" asp-controller="MonDo" asp-action="Create"><i class="bi bi-plus-circle"></i> Đăng món mới</a>
+</div>
+
+<div class="cb-card cb-static">
+    @if (ds.Any())
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 adm-table">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Món đồ</th>
+                        <th>Danh mục</th>
+                        <th>Hình thức</th>
+                        <th>Độ mới</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end pe-3">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ds)
+                    {
+                        bool traoDoi = item.HinhThuc == "TraoDoi";
+                        int pct = Math.Clamp(item.PhanTramDoMoi, 0, 100);
+                        bool khoaChinhSua = item.TrangThai == "DangGiaoDich" || item.TrangThai == "DaTraoDoi" || item.TrangThai == "DaTang";
+                        bool choAnHien = item.TrangThai == "DangHienThi" || item.TrangThai == "An";
+                        <tr class="@(item.TrangThai == "An" ? "row-muted" : "")">
+                            <td class="ps-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <img class="adm-thumb" src="@AnhUrl(item.HinhAnh)" alt="@item.TenMonDo"
+                                         onerror="this.onerror=null;this.src='@placeholder';" />
+                                    <div class="fw-bold">@item.TenMonDo</div>
+                                </div>
+                            </td>
+                            <td><span class="badge tag-sm tag-danhmuc">@(item.DanhMuc?.TenDanhMuc ?? "Khác")</span></td>
+                            <td>
+                                <span class="badge tag-sm @(traoDoi ? "tag-traodoi" : "tag-chotang")">@(traoDoi ? "Trao đổi" : "Cho tặng")</span>
+                            </td>
+                            <td>
+                                <div class="small fw-semibold">@pct%</div>
+                                <div class="kd-progress"><div style="width:@(pct)%;background:@MauTienTrinh(pct)"></div></div>
+                            </td>
+                            <td>
+                                <span class="badge cb-badge cb-badge-@(item.TrangThai?.ToLower())">@NhanTrangThai(item.TrangThai)</span>
+                            </td>
+                            <td class="text-end pe-3">
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-2 kd-actions">
+                                    <a class="btn btn-sm btn-light border" asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@item.MonDoId">
+                                        <i class="bi bi-eye"></i> Xem
+                                    </a>
+
+                                    @if (!khoaChinhSua)
+                                    {
+                                        <a class="btn btn-sm cb-btn-outline" asp-controller="MonDo" asp-action="Edit" asp-route-id="@item.MonDoId">
+                                            <i class="bi bi-pencil-square"></i> Sửa
+                                        </a>
+                                    }
+
+                                    @if (choAnHien)
+                                    {
+                                        <form asp-controller="MonDo" asp-action="DoiTrangThaiAn" asp-route-id="@item.MonDoId" method="post" class="m-0">
+                                            @if (item.TrangThai == "DangHienThi")
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye-slash"></i> Ẩn</button>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-eye"></i> Hiện</button>
+                                            }
+                                        </form>
+                                    }
+
+                                    @if (!khoaChinhSua)
+                                    {
+                                        <a class="btn btn-sm btn-outline-danger" asp-controller="MonDo" asp-action="Delete" asp-route-id="@item.MonDoId">
+                                            <i class="bi bi-trash"></i> Xóa
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="small text-muted align-self-center"><i class="bi bi-lock"></i> Đã khóa chỉnh sửa</span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-box-seam" style="font-size:3.2rem;color:#A7F3D0"></i>
+            <div class="fw-bold text-dark mt-2">Kho đồ của bạn đang trống</div>
+            <p class="small mb-3">Hãy đăng món đồ đầu tiên để bắt đầu trao đổi hoặc cho tặng.</p>
+            <a class="btn cb-btn-primary" asp-controller="MonDo" asp-action="Create"><i class="bi bi-plus-circle"></i> Đăng món ngay</a>
+        </div>
+    }
+</div>

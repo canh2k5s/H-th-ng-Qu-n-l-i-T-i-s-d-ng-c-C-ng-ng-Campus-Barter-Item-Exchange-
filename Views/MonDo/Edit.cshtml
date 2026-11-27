@@ -1,0 +1,231 @@
+@model CampusBarter.Models.MonDo
+@using CampusBarter.Models
+@{
+    ViewData["Title"] = "Sửa món đồ";
+
+    var dsDanhMuc = (ViewBag.DanhSachDanhMuc as List<DanhMuc> ?? new List<DanhMuc>())
+                        .Where(d => d.TrangThai || d.DanhMucId == Model.DanhMucId).ToList();
+
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480' viewBox='0 0 640 480'>" +
+              "<rect width='640' height='480' fill='#D1FAE5'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='14' stroke-linecap='round' stroke-linejoin='round'>" +
+              "<path d='M250 210 L320 170 L390 210 L390 290 L320 330 L250 290 Z'/><path d='M250 210 L320 250 L390 210'/><path d='M320 250 L320 330'/></g></svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;
+    }
+    var anhHienTai = AnhUrl(Model.HinhAnh);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        .up-box {
+            border: 2px dashed #A7F3D0; border-radius: 12px; background: #F0FDF9;
+            text-align: center; padding: 1rem; cursor: pointer; transition: all .15s;
+        }
+        .up-box:hover { background: #D1FAE5; border-color: var(--cb-primary); }
+        .up-preview { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+        .range-val { font-weight: 800; color: var(--cb-primary-dark); min-width: 3.2rem; text-align: right; }
+        .adm-form .form-range::-webkit-slider-thumb { background: var(--cb-primary); }
+        .adm-form .form-range::-moz-range-thumb { background: var(--cb-primary); }
+        #mapChonViTri { height: 250px; border-radius: 12px; border: 1.5px solid #A7F3D0; z-index: 1; }
+    </style>
+}
+
+<nav class="mb-3">
+    <a class="text-decoration-none" style="color:var(--cb-primary-dark)" asp-controller="MonDo" asp-action="CuaToi">
+        <i class="bi bi-arrow-left"></i> Quay lại Kho đồ của tôi
+    </a>
+</nav>
+
+<div class="cb-card cb-static p-3 p-md-4 adm-form">
+    <h4 class="fw-bold mb-1"><i class="bi bi-pencil-square text-success"></i> Sửa món đồ <span class="text-muted fw-normal">#@Model.MonDoId</span></h4>
+    <p class="text-muted mb-4">Cập nhật thông tin món đồ của bạn.</p>
+
+    @if (ViewBag.Loi != null)
+    {
+        <div class="alert cb-alert cb-alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@ViewBag.Loi
+        </div>
+    }
+
+    <form asp-controller="MonDo" asp-action="Edit" asp-route-id="@Model.MonDoId" method="post" enctype="multipart/form-data">
+        <input type="hidden" asp-for="MonDoId" />
+        <input type="hidden" asp-for="UserId" />
+        <input type="hidden" asp-for="TrangThai" />
+        <input type="hidden" asp-for="HinhAnh" />
+
+        <div class="row g-4">
+
+            <!-- Cột trái: thông tin -->
+            <div class="col-lg-7">
+                <div class="mb-3">
+                    <label asp-for="TenMonDo" class="form-label fw-semibold">Tên món đồ <span class="text-danger">*</span></label>
+                    <input asp-for="TenMonDo" class="form-control" required maxlength="150" autocomplete="off" />
+                    <span asp-validation-for="TenMonDo" class="text-danger"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="DanhMucId" class="form-label fw-semibold">Danh mục <span class="text-danger">*</span></label>
+                        <select asp-for="DanhMucId" class="form-select" required
+                                asp-items="@(new SelectList(dsDanhMuc, "DanhMucId", "TenDanhMuc", Model.DanhMucId))">
+                            <option value="">-- Chọn danh mục --</option>
+                        </select>
+                        <span asp-validation-for="DanhMucId" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="HinhThuc" class="form-label fw-semibold">Hình thức <span class="text-danger">*</span></label>
+                        <select asp-for="HinhThuc" class="form-select" required>
+                            <option value="TraoDoi">Trao đổi</option>
+                            <option value="ChoTang">Cho tặng</option>
+                        </select>
+                        <span asp-validation-for="HinhThuc" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="TinhTrang" class="form-label fw-semibold">Tình trạng</label>
+                    <input asp-for="TinhTrang" class="form-control" list="goiYTinhTrang" maxlength="100" autocomplete="off" />
+                    <datalist id="goiYTinhTrang">
+                        <option value="Mới 99%"></option>
+                        <option value="Như mới"></option>
+                        <option value="Đã qua sử dụng, còn tốt"></option>
+                        <option value="Cũ, có vết xước nhẹ"></option>
+                    </datalist>
+                    <span asp-validation-for="TinhTrang" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PhanTramDoMoi" class="form-label fw-semibold">Độ mới</label>
+                    <div class="d-flex align-items-center gap-3">
+                        <input asp-for="PhanTramDoMoi" type="range" min="0" max="100" step="5" class="form-range" />
+                        <span class="range-val" id="doMoiHienThi">@Model.PhanTramDoMoi%</span>
+                    </div>
+                    <span asp-validation-for="PhanTramDoMoi" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="KhuVucGiaoNhan" class="form-label fw-semibold">Khu vực giao nhận</label>
+                    <input asp-for="KhuVucGiaoNhan" class="form-control" list="goiYKhuVuc" maxlength="100" autocomplete="off" />
+                    <datalist id="goiYKhuVuc">
+                        <option value="Ký túc xá khu A"></option>
+                        <option value="Ký túc xá khu B"></option>
+                        <option value="Thư viện"></option>
+                        <option value="Căng tin"></option>
+                        <option value="Cổng trường"></option>
+                    </datalist>
+                    <span asp-validation-for="KhuVucGiaoNhan" class="text-danger"></span>
+                </div>
+
+                <!-- Bản đồ cập nhật vị trí -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold"><i class="bi bi-geo-alt-fill text-danger"></i> Ghim điểm hẹn trên bản đồ</label>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="chonDiemHen(18.6590, 105.6956, 'Cổng chính ĐH Vinh')">Cổng chính ĐH Vinh</button>
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="chonDiemHen(18.6578, 105.6945, 'Thư viện Trung tâm')">Thư viện Trung tâm</button>
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="chonDiemHen(18.6605, 105.6970, 'Khu Ký túc xá')">Khu Ký túc xá</button>
+                    </div>
+                    <div id="mapChonViTri"></div>
+                    <input type="hidden" name="ViDo" id="ViDo" value="@(Model.ViDo ?? 18.6590)" />
+                    <input type="hidden" name="KinhDo" id="KinhDo" value="@(Model.KinhDo ?? 105.6956)" />
+                </div>
+
+                <div class="mb-0">
+                    <label asp-for="MoTa" class="form-label fw-semibold">Mô tả</label>
+                    <textarea asp-for="MoTa" class="form-control" rows="5" maxlength="1000"></textarea>
+                    <span asp-validation-for="MoTa" class="text-danger"></span>
+                </div>
+            </div>
+
+            <!-- Cột phải: ảnh -->
+            <div class="col-lg-5">
+                <label class="form-label fw-semibold">Ảnh món đồ</label>
+                <label for="fileAnh" class="up-box d-block">
+                    <img id="upPreview" class="up-preview mb-2" src="@anhHienTai" alt="Ảnh hiện tại"
+                         onerror="this.onerror=null;this.src='@placeholder';" />
+                    <div class="small fw-semibold" style="color:var(--cb-primary-dark)"><i class="bi bi-arrow-repeat"></i> Nhấn để đổi ảnh khác</div>
+                </label>
+                <input type="file" name="fileAnh" id="fileAnh" accept="image/*" class="d-none" />
+                <div id="upMsg" class="small text-danger mt-2" style="display:none"></div>
+                <div class="form-text">Để trống nếu muốn giữ ảnh hiện tại. Hỗ trợ JPG, PNG, WEBP, tối đa 5 MB.</div>
+            </div>
+        </div>
+
+        <hr class="my-4" />
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn cb-btn-primary px-4"><i class="bi bi-check-lg"></i> Lưu thay đổi</button>
+            <a class="btn btn-light border" asp-controller="MonDo" asp-action="CuaToi">Hủy</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (function () {
+            var range = document.getElementById('PhanTramDoMoi');
+            var out = document.getElementById('doMoiHienThi');
+            if (range && out) {
+                range.addEventListener('input', function () { out.textContent = range.value + '%'; });
+            }
+
+            var file = document.getElementById('fileAnh');
+            var preview = document.getElementById('upPreview');
+            var msg = document.getElementById('upMsg');
+            var anhCu = preview.src;
+
+            file.addEventListener('change', function () {
+                msg.style.display = 'none';
+                var f = file.files[0];
+                if (!f) { preview.src = anhCu; return; }
+
+                if (!/^image\//.test(f.type)) {
+                    msg.textContent = 'Vui lòng chọn một tệp ảnh.';
+                    msg.style.display = 'block'; file.value = ''; preview.src = anhCu; return;
+                }
+                if (f.size > 5 * 1024 * 1024) {
+                    msg.textContent = 'Ảnh vượt quá 5 MB, vui lòng chọn ảnh nhỏ hơn.';
+                    msg.style.display = 'block'; file.value = ''; preview.src = anhCu; return;
+                }
+
+                var reader = new FileReader();
+                reader.onload = function (e) { preview.src = e.target.result; };
+                reader.readAsDataURL(f);
+            });
+
+            var lat0 = parseFloat(document.getElementById('ViDo').value) || 18.6590;
+            var lng0 = parseFloat(document.getElementById('KinhDo').value) || 105.6956;
+            var map = L.map('mapChonViTri').setView([lat0, lng0], 16);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles © Esri',
+                maxZoom: 18
+            }).addTo(map);
+            var marker = L.marker([lat0, lng0], { draggable: true }).addTo(map);
+
+            function capNhatToaDo(lat, lng) {
+                marker.setLatLng([lat, lng]);
+                document.getElementById('ViDo').value = lat.toFixed(6);
+                document.getElementById('KinhDo').value = lng.toFixed(6);
+            }
+
+            window.chonDiemHen = function (lat, lng, ten) {
+                map.setView([lat, lng], 17);
+                capNhatToaDo(lat, lng);
+                var oKhuVuc = document.getElementById('KhuVucGiaoNhan');
+                if (oKhuVuc && !oKhuVuc.value) oKhuVuc.value = ten;
+            };
+
+            map.on('click', function (e) { capNhatToaDo(e.latlng.lat, e.latlng.lng); });
+            marker.on('dragend', function () {
+                var pos = marker.getLatLng();
+                capNhatToaDo(pos.lat, pos.lng);
+            });
+        })();
+    </script>
+}

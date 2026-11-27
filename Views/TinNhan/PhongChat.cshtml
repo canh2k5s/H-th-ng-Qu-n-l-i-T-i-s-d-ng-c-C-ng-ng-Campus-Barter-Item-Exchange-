@@ -1,0 +1,93 @@
+@model CampusBarter.Models.DeNghiTraoDoi
+@{
+    ViewData["Title"] = "Nhắn tin trao đổi";
+    int userId = ViewBag.UserId ?? 0;
+    var doiTac = Model.NguoiGuiId == userId ? Model.NguoiNhan : Model.NguoiGui;
+}
+
+<div class="container py-4" style="max-width: 780px;">
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-success text-white d-flex justify-content-between align-items-center py-3">
+            <div>
+                <h6 class="mb-0 fw-bold"><i class="bi bi-chat-dots-fill me-2"></i>@(doiTac?.HoTen ?? "Đối tác")</h6>
+                <small class="opacity-75">Giao dịch #@Model.DeNghiId: @(Model.MonDoNhan?.TenMonDo)</small>
+            </div>
+            <a asp-controller="DeNghi" asp-action="Index" class="btn btn-light btn-sm">
+                <i class="bi bi-arrow-left"></i> Quay lại
+            </a>
+        </div>
+
+        <div id="chatBox" class="card-body bg-light" style="height: 420px; overflow-y: auto;">
+            <div class="text-center text-muted small py-5">Đang tải tin nhắn...</div>
+        </div>
+
+        <div class="card-footer bg-white p-3">
+            <form id="formGuiTin" class="d-flex gap-2">
+                <input type="text" id="inputNoiDung" class="form-control" placeholder="Nhập tin nhắn trao đổi, hẹn giờ gặp..." required autocomplete="off" />
+                <button type="submit" class="btn btn-success px-4">
+                    <i class="bi bi-send-fill"></i> Gửi
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const deNghiId = @Model.DeNghiId;
+    const chatBox = document.getElementById('chatBox');
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    async function taiTinNhan() {
+        const res = await fetch(`/TinNhan/LayTinNhan?deNghiId=${deNghiId}&t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const ds = await res.json();
+
+        if (ds.length === 0) {
+            chatBox.innerHTML = '<div class="text-center text-muted small py-5">Chưa có tin nhắn nào. Hãy bắt đầu trò chuyện!</div>';
+            return;
+        }
+
+        const cuoiTrang = chatBox.scrollHeight - chatBox.scrollTop <= chatBox.clientHeight + 80;
+
+        chatBox.innerHTML = ds.map(t => `
+            <div class="d-flex flex-column mb-3 ${t.laCuaToi ? 'align-items-end' : 'align-items-start'}">
+                <small class="text-muted mb-1" style="font-size: 0.75rem;">${t.laCuaToi ? 'Bạn' : escapeHtml(t.tenNguoiGui)} • ${t.thoiGian}</small>
+                <div class="px-3 py-2 rounded-3 shadow-sm ${t.laCuaToi ? 'bg-success text-white' : 'bg-white text-dark'}" style="max-width: 75%; word-break: break-word;">
+                    ${escapeHtml(t.noiDung)}
+                </div>
+            </div>
+        `).join('');
+
+        if (cuoiTrang) chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    document.getElementById('formGuiTin').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('inputNoiDung');
+        const noiDung = input.value.trim();
+        if (!noiDung) return;
+
+        input.value = '';
+        const formData = new URLSearchParams();
+        formData.append('deNghiId', deNghiId);
+        formData.append('noiDung', noiDung);
+
+        const res = await fetch('/TinNhan/GuiTinNhan', { method: 'POST', body: formData });
+        if (!res.ok) {
+            alert('Không gửi được tin nhắn (lỗi ' + res.status + '). Hãy tải lại trang hoặc đăng nhập lại.');
+            return;
+        }
+        await taiTinNhan();
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+    taiTinNhan();
+    setInterval(taiTinNhan, 2000);
+</script>
+}

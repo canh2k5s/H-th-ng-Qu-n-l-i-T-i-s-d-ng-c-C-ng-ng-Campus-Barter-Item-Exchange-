@@ -1,0 +1,271 @@
+@model IEnumerable<CampusBarter.Models.BaoCaoViPham>
+@{
+    ViewData["Title"] = "Báo cáo vi phạm";
+    ViewData["TuHienThongBao"] = true;   // view tự hiển thị thông báo, layout không hiện lại
+
+    var ds = Model?.ToList() ?? new List<CampusBarter.Models.BaoCaoViPham>();
+
+    string NhanTrangThai(string? tt) => tt switch
+    {
+        "ChoXuLy" => "Chờ xử lý",
+        "DaXuLy" => "Đã xử lý",
+        "TuChoi" => "Đã bác bỏ",
+        _ => tt ?? ""
+    };
+
+    string BadgeClass(string? tt) => tt switch
+    {
+        "ChoXuLy" => "bc-st-choxuly",
+        "DaXuLy" => "bc-st-daxuly",
+        "TuChoi" => "bc-st-tuchoi",
+        _ => "bc-st-tuchoi"
+    };
+
+    string AnhBangChungUrl(string h)
+    {
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/baocao/" + h;   // chỉnh lại nếu bạn lưu ảnh bằng chứng ở thư mục khác
+    }
+
+    // NguoiDung.TrangThai: bool (false = bị khóa) hoặc string (chứa "khoa" = bị khóa)
+    bool TaiKhoanBiKhoa(object? trangThai) => trangThai switch
+    {
+        bool b => !b,
+        string s => s.Contains("khoa", StringComparison.OrdinalIgnoreCase)
+                    || s.Contains("khóa", StringComparison.OrdinalIgnoreCase),
+        _ => false
+    };
+}
+
+@section Styles {
+    <style>
+        .bc-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .bc-card .card-header {
+            background: #fff; border-bottom: 2px solid #10B981; font-weight: 600; color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .bc-table th { color: #64748B; font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+        .bc-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .bc-doituong-user { background: #FEE2E2; color: #991B1B; }
+        .bc-doituong-mon { background: #FEF3C7; color: #92400E; }
+        .bc-acc-ok { background: #D1FAE5; color: #065F46; }
+        .bc-acc-lock { background: #1E293B; color: #fff; }
+        .bc-st-choxuly { background: #FEF3C7; color: #92400E; }
+        .bc-st-daxuly { background: #D1FAE5; color: #065F46; }
+        .bc-st-tuchoi { background: #F1F5F9; color: #64748B; }
+        .bc-lydo { max-width: 280px; white-space: pre-line; word-break: break-word; }
+        .bc-thumb {
+            width: 64px; height: 64px; object-fit: cover; border-radius: 8px; cursor: zoom-in;
+            border: 1px solid #E2E8F0; background: #ECFDF5; transition: transform .15s, box-shadow .15s;
+        }
+        .bc-thumb:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(16, 185, 129, .3); }
+        .bc-btn { background: #10B981; border-color: #10B981; color: #fff; }
+        .bc-btn:hover { background: #059669; border-color: #059669; color: #fff; }
+        .bc-actions { min-width: 230px; }
+        .bc-actions .form-check-input:checked { background-color: #DC2626; border-color: #DC2626; }
+        .bc-empty { text-align: center; padding: 2.5rem 1rem; color: #64748B; }
+        .bc-empty i { font-size: 3rem; color: #A7F3D0; }
+    </style>
+}
+
+@if (TempData["ThanhCong"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<div class="card bc-card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-flag me-2"></i>Danh sách báo cáo vi phạm</span>
+        <span class="badge rounded-pill" style="background:#059669;">@ds.Count</span>
+    </div>
+    <div class="card-body p-0">
+        @if (!ds.Any())
+        {
+            <div class="bc-empty">
+                <i class="bi bi-shield-check"></i>
+                <h6 class="fw-bold text-dark mt-3 mb-1">Chưa có báo cáo nào</h6>
+                <div>Cộng đồng đang hoạt động tốt.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 bc-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã</th>
+                            <th>Đối tượng bị báo cáo</th>
+                            <th>Lý do / nguyên nhân</th>
+                            <th>Bằng chứng</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in ds)
+                        {
+                            bool laNguoiDung = item.NguoiBiBaoCao != null;
+                            <tr>
+                                <td class="ps-4 text-muted">#@item.BaoCaoId</td>
+
+                                <!-- Đối tượng -->
+                                <td>
+                                    @if (item.NguoiBiBaoCao != null)
+                                    {
+                                        <span class="badge bc-tag bc-doituong-user text-wrap text-start">
+                                            <i class="bi bi-person-fill-exclamation me-1"></i>Người dùng: @item.NguoiBiBaoCao.HoTen (@item.NguoiBiBaoCao.Email)
+                                        </span>
+                                        <div class="mt-1">
+                                            @if (TaiKhoanBiKhoa(item.NguoiBiBaoCao.TrangThai))
+                                            {
+                                                <span class="badge bc-tag bc-acc-lock"><i class="bi bi-lock-fill me-1"></i>Đã bị khóa</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bc-tag bc-acc-ok"><i class="bi bi-check-circle me-1"></i>Đang hoạt động</span>
+                                            }
+                                            <a asp-controller="TaiKhoan" asp-action="ThongTin" asp-route-id="@item.NguoiBiBaoCao.UserId"
+                                               class="small ms-1 text-decoration-none" style="color:#059669;">Xem hồ sơ</a>
+                                        </div>
+                                    }
+                                    else if (item.MonDo != null)
+                                    {
+                                        <span class="badge bc-tag bc-doituong-mon text-wrap text-start">
+                                            <i class="bi bi-box-seam me-1"></i>Món đồ: @item.MonDo.TenMonDo
+                                        </span>
+                                        <div class="mt-1">
+                                            <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@item.MonDo.MonDoId"
+                                               class="small text-decoration-none" style="color:#059669;">Xem món đồ</a>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+
+                                <!-- Lý do -->
+                                <td><div class="bc-lydo">@item.LyDo</div></td>
+
+                                <!-- Bằng chứng -->
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.AnhBangChung))
+                                    {
+                                        var urlAnh = AnhBangChungUrl(item.AnhBangChung);
+                                        <img class="bc-thumb" src="@urlAnh" alt="Bằng chứng báo cáo #@item.BaoCaoId"
+                                             data-bs-toggle="modal" data-bs-target="#modalXemAnh" data-src="@urlAnh"
+                                             title="Bấm để phóng to" />
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Không đính kèm</span>
+                                    }
+                                </td>
+
+                                <td><span class="badge bc-tag @BadgeClass(item.TrangThai)">@NhanTrangThai(item.TrangThai)</span></td>
+
+                                <!-- Thao tác -->
+                                <td class="text-end pe-4">
+                                    @if (item.TrangThai == "ChoXuLy")
+                                    {
+                                        <div class="bc-actions d-inline-flex flex-column gap-2 align-items-end">
+                                            <form asp-controller="BaoCao" asp-action="XuLy" method="post" class="m-0 text-start"
+                                                  onsubmit="return confirm('Xác nhận xử lý báo cáo #@item.BaoCaoId?');">
+                                                <input type="hidden" name="id" value="@item.BaoCaoId" />
+                                                <input type="hidden" name="trangThai" value="DaXuLy" />
+                                                @if (laNguoiDung)
+                                                {
+                                                    <div class="form-check mb-1">
+                                                        <input class="form-check-input" type="checkbox" name="khoaTaiKhoan" value="true" id="khoa@(item.BaoCaoId)" />
+                                                        <label class="form-check-label small" for="khoa@(item.BaoCaoId)">Khóa tài khoản vi phạm</label>
+                                                    </div>
+                                                }
+                                                else if (item.MonDo != null)
+                                                {
+                                                    <div class="form-check mb-1">
+                                                        <input class="form-check-input" type="checkbox" name="anMonDo" value="true" id="an@(item.BaoCaoId)" />
+                                                        <label class="form-check-label small" for="an@(item.BaoCaoId)">Ẩn bài đăng</label>
+                                                    </div>
+                                                }
+                                                <button type="submit" class="btn btn-sm bc-btn w-100">
+                                                    <i class="bi bi-check-lg"></i> Xác nhận xử lý
+                                                </button>
+                                            </form>
+
+                                            <form asp-controller="BaoCao" asp-action="XuLy" method="post" class="m-0 w-100"
+                                                  onsubmit="return confirm('Bác bỏ báo cáo #@item.BaoCaoId?');">
+                                                <input type="hidden" name="id" value="@item.BaoCaoId" />
+                                                <input type="hidden" name="trangThai" value="TuChoi" />
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+                                                    <i class="bi bi-x-lg"></i> Bác bỏ
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Modal xem ảnh bằng chứng -->
+<div class="modal fade" id="modalXemAnh" tabindex="-1" aria-labelledby="modalXemAnhLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0" style="border-radius:14px;">
+            <div class="modal-header" style="border-bottom:2px solid #10B981;">
+                <h5 class="modal-title" id="modalXemAnhLabel" style="color:#059669;">
+                    <i class="bi bi-image me-2"></i>Ảnh bằng chứng
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center bg-light">
+                <img id="anhPhongTo" src="" alt="Ảnh bằng chứng" class="img-fluid rounded" style="max-height:75vh;" />
+            </div>
+            <div class="modal-footer border-0">
+                <a id="anhMoTab" href="#" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-box-arrow-up-right"></i> Mở ảnh gốc
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var modal = document.getElementById('modalXemAnh');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (ev) {
+                var src = ev.relatedTarget ? ev.relatedTarget.getAttribute('data-src') : '';
+                document.getElementById('anhPhongTo').src = src;
+                document.getElementById('anhMoTab').href = src;
+            });
+        })();
+    </script>
+}

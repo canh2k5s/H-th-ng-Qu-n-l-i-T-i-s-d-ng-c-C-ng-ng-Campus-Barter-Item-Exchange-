@@ -1,0 +1,332 @@
+@model CampusBarter.Models.NguoiDung
+@{
+    ViewData["Title"] = "Uy tín của " + Model.HoTen;
+    ViewData["TuHienThongBao"] = true;   // trang tự hiển thị thông báo, layout không hiện lại
+
+    var monDangHienThi = ViewBag.MonDangHienThi as List<CampusBarter.Models.MonDo> ?? new();
+    var danhGias = ViewBag.DanhSachDanhGia as List<CampusBarter.Models.DanhGia> ?? new();
+
+    double diemTb = ViewBag.DiemTrungBinh != null ? Convert.ToDouble(ViewBag.DiemTrungBinh) : 0;
+    int soGiaoDich = ViewBag.SoGiaoDichHoanTat != null ? Convert.ToInt32(ViewBag.SoGiaoDichHoanTat) : 0;
+    string chuCai = string.IsNullOrWhiteSpace(Model.HoTen) ? "?" : Model.HoTen.Trim().Substring(0, 1).ToUpper();
+    int saoLamTron = (int)Math.Round(diemTb, MidpointRounding.AwayFromZero);
+
+    // Chỉ sinh viên (VaiTroId == 2) đang đăng nhập và không phải chính chủ mới được báo cáo
+    bool coTheBaoCao = Context.Session.GetInt32("VaiTroId") == 2
+                       && Context.Session.GetInt32("UserId") != Model.UserId;
+
+    // Ảnh placeholder nhỏ (SVG nhúng sẵn)
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'>" +
+              "<rect width='96' height='96' fill='#D1FAE5'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'>" +
+              "<path d='M30 38 L48 28 L66 38 L66 58 L48 68 L30 58 Z'/><path d='M30 38 L48 48 L66 38'/><path d='M48 48 L48 68'/></g></svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string? h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;   // chỉnh lại nếu bạn lưu ảnh ở thư mục khác
+    }
+}
+
+@section Styles {
+    <style>
+        .tt-header {
+            border: 0; border-radius: 16px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06);
+            background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 60%);
+        }
+        .tt-avatar {
+            width: 104px; height: 104px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg, #10B981, #059669); color: #fff;
+            font-size: 2.8rem; font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 6px 16px rgba(16, 185, 129, .35);
+        }
+        .tt-stat { background: #fff; border: 1px solid #A7F3D0; border-radius: 12px; padding: .7rem 1.1rem; text-align: center; min-width: 140px; }
+        .tt-stat .so { font-size: 1.4rem; font-weight: 700; color: #059669; line-height: 1.2; }
+        .tt-star { color: #F59E0B; }
+
+        /* Tabs */
+        .tt-tabs { gap: .5rem; background: #fff; border: 1px solid #E2E8F0; border-radius: 999px; padding: .35rem; display: inline-flex; box-shadow: 0 2px 8px rgba(0, 0, 0, .04); }
+        .tt-tabs .nav-link {
+            border-radius: 999px; color: #64748B; font-weight: 600; padding: .55rem 1.2rem;
+            display: inline-flex; align-items: center; gap: .5rem;
+        }
+        .tt-tabs .nav-link:hover { color: #059669; }
+        .tt-tabs .nav-link.active { background: #10B981; color: #fff; box-shadow: 0 4px 12px rgba(16, 185, 129, .3); }
+        .tt-count { background: #E2E8F0; color: #475569; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: .1rem .55rem; }
+        .tt-tabs .nav-link.active .tt-count { background: rgba(255, 255, 255, .25); color: #fff; }
+
+        /* Card món đồ */
+        .tt-item { border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; background: #fff; height: 100%; display: flex; flex-direction: column; transition: box-shadow .2s, transform .2s; }
+        .tt-item:hover { box-shadow: 0 8px 20px rgba(16, 185, 129, .15); transform: translateY(-2px); }
+        .tt-item img { width: 100%; height: 170px; object-fit: cover; background: #ECFDF5; }
+        .tt-item .body { padding: 1rem; display: flex; flex-direction: column; gap: .5rem; flex: 1; }
+        .tt-item .ten { font-weight: 700; color: #0F172A; margin: 0; }
+        .tt-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .tt-tag-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .tt-tag-chotang { background: #D1FAE5; color: #047857; }
+        .tt-meta { color: #64748B; font-size: .85rem; }
+
+        .tt-btn { background: #10B981; border-color: #10B981; color: #fff; }
+        .tt-btn:hover { background: #059669; border-color: #059669; color: #fff; }
+
+        /* Nhận xét */
+        .tt-review { border-left: 3px solid #10B981; background: #F8FAFC; border-radius: 0 10px 10px 0; padding: .9rem 1rem; }
+        .tt-empty { text-align: center; padding: 3rem 1rem; color: #64748B; background: #fff; border-radius: 14px; border: 1px dashed #A7F3D0; }
+        .tt-empty i { font-size: 3rem; color: #A7F3D0; }
+
+        /* Modal báo cáo */
+        .tt-modal .modal-content { border: 0; border-radius: 14px; }
+        .tt-modal .modal-header { border-bottom: 2px solid #DC2626; }
+        .tt-modal .modal-title { color: #B91C1C; font-weight: 600; }
+        .tt-modal .form-control:focus { border-color: #DC2626; box-shadow: 0 0 0 .2rem rgba(220, 38, 38, .15); }
+        .tt-preview { max-width: 100%; max-height: 180px; border-radius: 10px; border: 1px solid #E2E8F0; display: none; margin-top: .5rem; }
+    </style>
+}
+
+@if (TempData["ThanhCong"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<!-- Profile Header -->
+<div class="card tt-header mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex flex-column flex-md-row align-items-center gap-4">
+            <div class="tt-avatar">@chuCai</div>
+
+            <div class="flex-grow-1 text-center text-md-start">
+                <h3 class="fw-bold mb-1" style="color:#059669;">@Model.HoTen</h3>
+                <div class="text-muted mb-2">
+                    <i class="bi bi-geo-alt-fill me-1" style="color:#10B981;"></i>@(string.IsNullOrWhiteSpace(Model.KhuVuc) ? "Chưa cập nhật khu vực" : Model.KhuVuc)
+                </div>
+                <div class="d-flex flex-wrap gap-2 justify-content-center justify-content-md-start">
+                    <span class="badge rounded-pill" style="background:#059669;">
+                        <i class="bi bi-patch-check me-1"></i>Thành viên Campus Barter
+                    </span>
+                    @if (coTheBaoCao)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger rounded-pill px-3"
+                                data-bs-toggle="modal" data-bs-target="#modalBaoCaoNguoiDung">
+                            <i class="bi bi-flag-fill me-1"></i>Báo cáo người dùng
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="d-flex gap-3 flex-wrap justify-content-center">
+                <div class="tt-stat">
+                    <div class="so">@diemTb.ToString("0.0") / 5</div>
+                    <div class="tt-star">
+                        @for (int i = 1; i <= 5; i++)
+                        {
+                            <i class="bi @(i <= saoLamTron ? "bi-star-fill" : "bi-star")"></i>
+                        }
+                    </div>
+                    <small class="text-muted">Điểm uy tín</small>
+                </div>
+                <div class="tt-stat">
+                    <div class="so">@soGiaoDich</div>
+                    <i class="bi bi-arrow-left-right" style="color:#10B981;"></i>
+                    <div><small class="text-muted">Giao dịch hoàn tất</small></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-pills tt-tabs mb-4" id="ttTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tabMon-btn" data-bs-toggle="pill" data-bs-target="#paneMon"
+                type="button" role="tab" aria-controls="paneMon" aria-selected="true">
+            <i class="bi bi-box-seam"></i> Món đồ đang đăng <span class="tt-count">@monDangHienThi.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tabDanhGia-btn" data-bs-toggle="pill" data-bs-target="#paneDanhGia"
+                type="button" role="tab" aria-controls="paneDanhGia" aria-selected="false">
+            <i class="bi bi-chat-quote"></i> Nhận xét <span class="tt-count">@danhGias.Count</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+
+    <!-- Tab món đồ -->
+    <div class="tab-pane fade show active" id="paneMon" role="tabpanel" aria-labelledby="tabMon-btn" tabindex="0">
+        @if (!monDangHienThi.Any())
+        {
+            <div class="tt-empty">
+                <i class="bi bi-box-seam"></i>
+                <h5 class="fw-bold text-dark mt-3">Chưa có món đồ nào đang hiển thị</h5>
+                <p class="mb-0">Sinh viên này hiện không đăng món đồ nào.</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var item in monDangHienThi)
+                {
+                    bool traoDoi = item.HinhThuc == "TraoDoi";
+                    <div class="col-6 col-md-4 col-xl-3">
+                        <div class="tt-item">
+                            <img src="@AnhUrl(item.HinhAnh)" alt="@item.TenMonDo"
+                                 onerror="this.onerror=null;this.src='@placeholder';" />
+                            <div class="body">
+                                <h6 class="ten">@item.TenMonDo</h6>
+                                <div>
+                                    <span class="badge tt-tag @(traoDoi ? "tt-tag-traodoi" : "tt-tag-chotang")">
+                                        <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i>
+                                        @(traoDoi ? "Trao đổi" : "Cho tặng")
+                                    </span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(item.TinhTrang))
+                                {
+                                    <div class="tt-meta"><i class="bi bi-info-circle me-1"></i>@item.TinhTrang</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(item.KhuVucGiaoNhan))
+                                {
+                                    <div class="tt-meta"><i class="bi bi-geo-alt me-1"></i>@item.KhuVucGiaoNhan</div>
+                                }
+                                <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@item.MonDoId"
+                                   class="btn btn-sm tt-btn mt-auto">
+                                    <i class="bi bi-eye"></i> Xem chi tiết
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Tab nhận xét -->
+    <div class="tab-pane fade" id="paneDanhGia" role="tabpanel" aria-labelledby="tabDanhGia-btn" tabindex="0">
+        @if (!danhGias.Any())
+        {
+            <div class="tt-empty">
+                <i class="bi bi-chat-quote"></i>
+                <h5 class="fw-bold text-dark mt-3">Chưa có nhận xét nào</h5>
+                <p class="mb-0">Nhận xét sẽ xuất hiện sau khi sinh viên này hoàn tất giao dịch.</p>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var g in danhGias)
+                {
+                    <div class="col-12 col-lg-6">
+                        <div class="tt-review h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong><i class="bi bi-person-circle me-1" style="color:#10B981;"></i>@(g.NguoiDanhGia?.HoTen ?? "Ẩn danh")</strong>
+                                <span class="tt-star small">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        <i class="bi @(i <= g.SoSao ? "bi-star-fill" : "bi-star")"></i>
+                                    }
+                                </span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(g.NhanXet))
+                            {
+                                <p class="mb-1 small" style="white-space:pre-line;">@g.NhanXet</p>
+                            }
+                            else
+                            {
+                                <p class="mb-1 small text-muted fst-italic">Không có nhận xét bằng lời.</p>
+                            }
+                            <small class="text-muted"><i class="bi bi-clock me-1"></i>@g.NgayTao.ToString("dd/MM/yyyy HH:mm")</small>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@if (coTheBaoCao)
+{
+    <!-- Modal báo cáo người dùng -->
+    <div class="modal fade tt-modal" id="modalBaoCaoNguoiDung" tabindex="-1" aria-labelledby="modalBaoCaoLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-controller="DeNghi" asp-action="BaoCaoNguoiDung" method="post" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="modalBaoCaoLabel">
+                            <i class="bi bi-flag-fill me-2"></i>Báo cáo @Model.HoTen
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="nguoiBiBaoCaoId" value="@Model.UserId" />
+
+                        <div class="mb-3">
+                            <label for="lyDo" class="form-label fw-semibold">Lý do báo cáo</label>
+                            <textarea name="lyDo" id="lyDo" class="form-control" rows="4" maxlength="1000" required
+                                      placeholder="Mô tả rõ nguyên nhân, hành vi vi phạm (ví dụ: bom hẹn, đăng đồ giả, thái độ không chuẩn mực...)"></textarea>
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="fileBangChung" class="form-label fw-semibold">
+                                Ảnh bằng chứng <span class="text-muted fw-normal">(không bắt buộc)</span>
+                            </label>
+                            <input type="file" name="fileBangChung" id="fileBangChung" class="form-control" accept="image/*" />
+                            <div class="form-text">Tải ảnh chụp màn hình tin nhắn hoặc ảnh bằng chứng.</div>
+                            <img id="ttPreview" class="tt-preview" alt="Xem trước ảnh bằng chứng" />
+                        </div>
+
+                        <div class="alert alert-warning small mt-3 mb-0">
+                            <i class="bi bi-info-circle me-1"></i>Chỉ báo cáo khi có vi phạm thật. Báo cáo sai sự thật có thể bị xử lý.
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-danger"><i class="bi bi-send me-1"></i>Gửi báo cáo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('fileBangChung');
+            var preview = document.getElementById('ttPreview');
+            if (!input || !preview) return;
+
+            input.addEventListener('change', function () {
+                var f = input.files && input.files[0];
+                if (!f) { preview.style.display = 'none'; return; }
+                if (f.size > 5 * 1024 * 1024) {
+                    alert('Ảnh quá lớn, vui lòng chọn ảnh dưới 5MB.');
+                    input.value = '';
+                    preview.style.display = 'none';
+                    return;
+                }
+                preview.src = URL.createObjectURL(f);
+                preview.style.display = 'block';
+            });
+        })();
+    </script>
+}

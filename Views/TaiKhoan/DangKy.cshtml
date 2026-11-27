@@ -1,0 +1,262 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Đăng ký";
+    // Giữ lại dữ liệu đã nhập khi đăng ký thất bại (không giữ mật khẩu)
+    bool coForm = Context.Request.HasFormContentType;
+    var hoTenCu = coForm ? Context.Request.Form["hoTen"].ToString() : "";
+    var emailCu = coForm ? Context.Request.Form["email"].ToString() : "";
+    var sdtCu = coForm ? Context.Request.Form["soDienThoai"].ToString() : "";
+    var khuVucCu = coForm ? Context.Request.Form["khuVuc"].ToString() : "";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Campus Barter</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+
+    <style>
+        :root {
+            --cb-primary: #10B981;
+            --cb-primary-dark: #059669;
+            --cb-primary-soft: #D1FAE5;
+            --cb-bg: #F8FAFC;
+            --cb-text: #1E293B;
+            --cb-muted: #64748B;
+            --cb-border: #E2E8F0;
+        }
+        body {
+            background: var(--cb-bg);
+            color: var(--cb-text);
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        }
+
+        /* ===== Bên trái ===== */
+        .auth-left {
+            background: linear-gradient(145deg, #10B981 0%, #059669 55%, #047857 100%);
+            color: #fff;
+            position: relative;
+            overflow: hidden;
+            padding: 3rem;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .auth-left::before, .auth-left::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, .08);
+        }
+        .auth-left::before { width: 420px; height: 420px; right: -140px; top: -120px; }
+        .auth-left::after { width: 320px; height: 320px; left: -110px; bottom: -110px; }
+        .auth-left > * { position: relative; z-index: 1; }
+        .auth-left-sticky { position: sticky; top: 0; height: 100vh; }
+
+        .auth-brand { font-weight: 800; font-size: 1.5rem; letter-spacing: -.3px; color: #fff; text-decoration: none; }
+        .auth-brand i { margin-right: .35rem; }
+        .auth-brand span { opacity: .85; }
+
+        .auth-headline { font-size: 2.3rem; font-weight: 800; line-height: 1.2; letter-spacing: -.5px; }
+        .auth-sub { opacity: .92; max-width: 440px; margin-top: .9rem; }
+
+        .auth-step { display: flex; align-items: flex-start; gap: .85rem; margin-bottom: 1.1rem; }
+        .auth-step .num {
+            width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%;
+            background: rgba(255, 255, 255, .2); font-weight: 800;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .auth-step strong { display: block; }
+        .auth-step small { opacity: .88; }
+
+        /* ===== Bên phải ===== */
+        .auth-right { display: flex; align-items: center; justify-content: center; padding: 2rem 1.25rem; }
+        .auth-box { width: 100%; max-width: 480px; }
+        .auth-title { font-weight: 800; font-size: 1.7rem; letter-spacing: -.4px; }
+
+        .auth-box .input-group-text {
+            background: #fff; border-color: var(--cb-border); color: var(--cb-muted);
+            border-radius: 10px 0 0 10px;
+        }
+        .auth-box .form-control {
+            border-color: var(--cb-border);
+            padding: .7rem .9rem;
+            border-radius: 0 10px 10px 0;
+        }
+        .auth-box .form-control:focus {
+            border-color: var(--cb-primary);
+            box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .15);
+        }
+        .auth-box .input-group:focus-within .input-group-text { border-color: var(--cb-primary); color: var(--cb-primary-dark); }
+        .btn-toggle-pw {
+            border: 1px solid var(--cb-border); border-left: 0; background: #fff; color: var(--cb-muted);
+            border-radius: 0 10px 10px 0;
+        }
+        .input-group.has-toggle .form-control { border-radius: 0; border-right: 0; }
+
+        .btn-cb {
+            background: var(--cb-primary); border: 1px solid var(--cb-primary);
+            color: #fff; font-weight: 700; border-radius: 10px; padding: .75rem 1rem;
+            transition: all .15s;
+        }
+        .btn-cb:hover { background: var(--cb-primary-dark); border-color: var(--cb-primary-dark); color: #fff; }
+
+        .auth-link { color: var(--cb-primary-dark); font-weight: 700; text-decoration: none; }
+        .auth-link:hover { text-decoration: underline; }
+
+        .alert-cb-danger { background: #FEE2E2; color: #991B1B; border: 0; border-radius: 10px; }
+
+        .mobile-brand { color: var(--cb-text); font-weight: 800; font-size: 1.4rem; text-decoration: none; }
+        .mobile-brand i { color: var(--cb-primary); }
+        .mobile-brand span { color: var(--cb-primary-dark); }
+    </style>
+</head>
+<body>
+    <div class="container-fluid p-0">
+        <div class="row g-0 min-vh-100">
+
+            <!-- Trái: giới thiệu -->
+            <div class="col-lg-5 auth-left auth-left-sticky d-none d-lg-flex">
+                <a class="auth-brand" asp-controller="MonDo" asp-action="Index">
+                    <i class="bi bi-recycle"></i>Campus<span>Barter</span>
+                </a>
+
+                <div>
+                    <h1 class="auth-headline">Tham gia cộng đồng<br />sống xanh của trường.</h1>
+                    <p class="auth-sub">Tạo tài khoản miễn phí và bắt đầu đổi đồ chỉ trong vài phút.</p>
+                </div>
+
+                <div>
+                    <div class="auth-step">
+                        <div class="num">1</div>
+                        <div><strong>Tạo tài khoản</strong><small>Điền thông tin cơ bản để mọi người biết bạn là ai.</small></div>
+                    </div>
+                    <div class="auth-step">
+                        <div class="num">2</div>
+                        <div><strong>Đăng món đồ</strong><small>Chụp ảnh, mô tả và chọn trao đổi hoặc cho tặng.</small></div>
+                    </div>
+                    <div class="auth-step mb-0">
+                        <div class="num">3</div>
+                        <div><strong>Gặp nhau trong campus</strong><small>Hẹn giao nhận ngay tại khu vực thuận tiện cho cả hai.</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Phải: form đăng ký -->
+            <div class="col-lg-7 auth-right">
+                <div class="auth-box">
+
+                    <div class="text-center d-lg-none mb-4">
+                        <a class="mobile-brand" asp-controller="MonDo" asp-action="Index">
+                            <i class="bi bi-recycle"></i> Campus<span>Barter</span>
+                        </a>
+                    </div>
+
+                    <h2 class="auth-title mb-1">Tạo tài khoản mới ✨</h2>
+                    <p class="text-muted mb-4">Chỉ mất chưa đến 1 phút để bắt đầu.</p>
+
+                    @if (ViewBag.Loi != null)
+                    {
+                        <div class="alert alert-cb-danger d-flex align-items-start" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                            <div>@ViewBag.Loi</div>
+                        </div>
+                    }
+
+                    <form asp-controller="TaiKhoan" asp-action="DangKy" method="post" id="formDangKy">
+                        <div class="mb-3">
+                            <label for="hoTen" class="form-label fw-semibold">Họ và tên</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-person"></i></span>
+                                <input type="text" class="form-control" id="hoTen" name="hoTen" value="@hoTenCu"
+                                       placeholder="Nguyễn Văn A" required maxlength="100" autofocus autocomplete="name" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label fw-semibold">Email trường</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-mortarboard"></i></span>
+                                <input type="email" class="form-control" id="email" name="email" value="@emailCu"
+                                       placeholder="mssv@@vinhuni.edu.vn" required maxlength="150" autocomplete="email"
+                                       pattern="[^@@\s]+@@vinhuni\.edu\.vn"
+                                       title="Vui lòng dùng email do trường cấp, có đuôi @@vinhuni.edu.vn" />
+                            </div>
+                            <div class="form-text">Dùng email do trường cấp (đuôi <strong>@@vinhuni.edu.vn</strong>) để xác nhận bạn là sinh viên.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="matKhau" class="form-label fw-semibold">Mật khẩu</label>
+                            <div class="input-group has-toggle">
+                                <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                                <input type="password" class="form-control" id="matKhau" name="matKhau"
+                                       placeholder="Tối thiểu 6 ký tự" required minlength="6" autocomplete="new-password" />
+                                <button type="button" class="btn btn-toggle-pw" id="btnTogglePw" aria-label="Hiện/ẩn mật khẩu">
+                                    <i class="bi bi-eye" id="iconPw"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label for="soDienThoai" class="form-label fw-semibold">Số điện thoại</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                                    <input type="tel" class="form-control" id="soDienThoai" name="soDienThoai" value="@sdtCu"
+                                           placeholder="0912345678" required pattern="0[0-9]{9}" maxlength="10"
+                                           title="Nhập số điện thoại gồm 10 chữ số, bắt đầu bằng 0" autocomplete="tel" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="khuVuc" class="form-label fw-semibold">Khu vực</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                                    <input type="text" class="form-control" id="khuVuc" name="khuVuc" value="@khuVucCu"
+                                           placeholder="VD: Ký túc xá khu B" required maxlength="100" list="goiYKhuVuc" />
+                                    <datalist id="goiYKhuVuc">
+                                        <option value="Ký túc xá khu A"></option>
+                                        <option value="Ký túc xá khu B"></option>
+                                        <option value="Thư viện"></option>
+                                        <option value="Căng tin"></option>
+                                        <option value="Cổng trường"></option>
+                                    </datalist>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-cb w-100">
+                            <i class="bi bi-person-plus"></i> Tạo tài khoản
+                        </button>
+                    </form>
+
+                    <p class="text-center text-muted mt-4 mb-0">
+                        Đã có tài khoản?
+                        <a class="auth-link" asp-controller="TaiKhoan" asp-action="DangNhap">Quay lại đăng nhập</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            var pw = document.getElementById('matKhau');
+            var icon = document.getElementById('iconPw');
+            document.getElementById('btnTogglePw').addEventListener('click', function () {
+                var show = pw.type === 'password';
+                pw.type = show ? 'text' : 'password';
+                icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+            });
+            var email = document.getElementById('email');
+            email.addEventListener('input', function () {
+                var pos = email.selectionStart;
+                email.value = email.value.toLowerCase();
+                email.setSelectionRange(pos, pos);
+            });
+        })();
+    </script>
+</body>
+</html>

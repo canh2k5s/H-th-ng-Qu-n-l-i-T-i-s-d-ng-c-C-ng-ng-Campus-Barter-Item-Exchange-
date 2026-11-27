@@ -1,0 +1,395 @@
+@model CampusBarter.Models.MonDo
+@using CampusBarter.Models
+@{
+    ViewData["Title"] = Model.TenMonDo;
+
+    int? userId = ViewBag.UserId;
+    int? vaiTroId = ViewBag.VaiTroId;
+    bool laChuDo = userId.HasValue && userId.Value == Model.UserId;
+    bool traoDoi = Model.HinhThuc == "TraoDoi";
+    int pct = Math.Clamp(Model.PhanTramDoMoi, 0, 100);
+
+    double diem = ViewBag.DiemTrungBinh != null ? Convert.ToDouble(ViewBag.DiemTrungBinh) : 0;
+    int soDanhGia = ViewBag.SoDanhGia != null ? Convert.ToInt32(ViewBag.SoDanhGia) : 0;
+
+    var monDoCuaToi = ((ViewBag.MonDoCuaToi as IEnumerable<MonDo>) ?? Enumerable.Empty<MonDo>())
+                        .Where(x => x.TrangThai == "DangHienThi" && x.MonDoId != Model.MonDoId)
+                        .ToList();
+
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480' viewBox='0 0 640 480'>" +
+              "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>" +
+              "<stop offset='0' stop-color='#D1FAE5'/><stop offset='1' stop-color='#6EE7B7'/></linearGradient></defs>" +
+              "<rect width='640' height='480' fill='url(#g)'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='14' stroke-linecap='round' stroke-linejoin='round' opacity='.85'>" +
+              "<path d='M250 210 L320 170 L390 210 L390 290 L320 330 L250 290 Z'/>" +
+              "<path d='M250 210 L320 250 L390 210'/><path d='M320 250 L320 330'/></g>" +
+              "<text x='320' y='400' font-family='Segoe UI,Arial' font-size='28' font-weight='600' fill='#047857' text-anchor='middle'>Campus Barter</text>" +
+              "</svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;
+    }
+
+    string NhanTrangThai(string tt) => tt switch
+    {
+        "ChoDuyet" => "Chờ duyệt",
+        "DangHienThi" => "Đang hiển thị",
+        "DangGiaoDich" => "Đang giao dịch",
+        "DaTraoDoi" => "Đã trao đổi",
+        "DaTang" => "Đã tặng",
+        "TuChoi" => "Bị từ chối",
+        "An" => "Đã ẩn",
+        _ => tt
+    };
+
+    string MauTienTrinh(int p) => p >= 70 ? "cb-pg-high" : (p >= 40 ? "cb-pg-mid" : "cb-pg-low");
+    string tenChu = Model.NguoiDung?.HoTen ?? "Ẩn danh";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        .cb-detail-img { border-radius: var(--cb-radius); overflow: hidden; aspect-ratio: 4 / 3; background: #ECFDF5; }
+        .cb-detail-img img { width: 100%; height: 100%; object-fit: cover; }
+        .cb-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .78rem; }
+        .cb-tag-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .cb-tag-chotang { background: #D1FAE5; color: #047857; }
+        .cb-tag-danhmuc { background: #F1F5F9; color: #475569; }
+
+        .cb-info-box { background: #F8FAFC; border: 1px solid var(--cb-border); border-radius: 10px; padding: .75rem 1rem; height: 100%; }
+        .cb-info-label { font-size: .75rem; color: var(--cb-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+        .cb-info-value { font-weight: 600; margin-top: .15rem; }
+
+        .cb-progress { height: 8px; border-radius: 999px; background: #E2E8F0; }
+        .cb-progress .progress-bar { border-radius: 999px; }
+        .cb-pg-high { background: #10B981; }
+        .cb-pg-mid { background: #F59E0B; }
+        .cb-pg-low { background: #F97316; }
+
+        .cb-owner-avatar {
+            width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg, #10B981, #059669); color: #fff;
+            font-weight: 700; font-size: 1.25rem; display: flex; align-items: center; justify-content: center;
+            text-decoration: none;
+        }
+        .cb-owner-avatar:hover { color: #fff; box-shadow: 0 4px 12px rgba(16, 185, 129, .4); }
+        .cb-owner-link { color: #059669; text-decoration: none; }
+        .cb-owner-link:hover { color: #047857; text-decoration: underline; }
+        .cb-stars { color: #F59E0B; }
+
+        .cb-action { position: sticky; top: 88px; }
+        .cb-pick-list { max-height: 260px; overflow-y: auto; }
+        .cb-pick {
+            display: flex; align-items: center; gap: .7rem; cursor: pointer;
+            border: 1.5px solid var(--cb-border); border-radius: 10px; padding: .5rem .7rem;
+            margin-bottom: .5rem; transition: all .15s;
+        }
+        .cb-pick:hover { border-color: var(--cb-primary); }
+        .cb-pick:has(input:checked) { border-color: var(--cb-primary); background: #ECFDF5; }
+        .cb-pick img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+        .cb-pick .form-check-input:checked { background-color: var(--cb-primary); border-color: var(--cb-primary); }
+        .cb-action textarea:focus {
+            border-color: var(--cb-primary); box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .15);
+        }
+        #mapChiTiet { height: 220px; border-radius: 10px; border: 1px solid var(--cb-border); z-index: 1; }
+    </style>
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <a class="text-decoration-none" style="color:var(--cb-primary-dark)" asp-controller="MonDo" asp-action="Index">
+        <i class="bi bi-arrow-left"></i> Quay lại Khám phá
+    </a>
+</nav>
+
+<div class="row g-4">
+
+    <!-- ========== CỘT TRÁI ========== -->
+    <div class="col-lg-7">
+        <div class="cb-card p-3">
+            <div class="cb-detail-img mb-3">
+                <img src="@AnhUrl(Model.HinhAnh)" alt="@Model.TenMonDo"
+                     onerror="this.onerror=null;this.src='@placeholder';" />
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge cb-tag @(traoDoi ? "cb-tag-traodoi" : "cb-tag-chotang")">
+                    <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i> @(traoDoi ? "Trao đổi" : "Cho tặng")
+                </span>
+                <span class="badge cb-tag cb-tag-danhmuc"><i class="bi bi-tag"></i> @(Model.DanhMuc?.TenDanhMuc ?? "Khác")</span>
+                <span class="badge cb-badge cb-badge-@Model.TrangThai.ToLower()">@NhanTrangThai(Model.TrangThai)</span>
+            </div>
+
+            <h2 class="fw-bold mb-3">@Model.TenMonDo</h2>
+
+            <div class="row g-2 mb-3">
+                <div class="col-sm-6">
+                    <div class="cb-info-box">
+                        <div class="cb-info-label">Tình trạng</div>
+                        <div class="cb-info-value">@(string.IsNullOrWhiteSpace(Model.TinhTrang) ? "Chưa cập nhật" : Model.TinhTrang)</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="cb-info-box">
+                        <div class="cb-info-label">Độ mới</div>
+                        <div class="cb-info-value">@pct%</div>
+                        <div class="progress cb-progress mt-1" role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar @MauTienTrinh(pct)" style="width:@(pct)%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="cb-info-box">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <div class="cb-info-label">Khu vực giao nhận</div>
+                                <div class="cb-info-value"><i class="bi bi-geo-alt text-success"></i> @(string.IsNullOrWhiteSpace(Model.KhuVucGiaoNhan) ? "Chưa cập nhật" : Model.KhuVucGiaoNhan)</div>
+                            </div>
+                            @if (Model.ViDo != null && Model.KinhDo != null)
+                            {
+                                <a href="https://www.google.com/maps?q=@Model.ViDo,@Model.KinhDo" target="_blank" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-map"></i> Mở Google Maps chỉ đường
+                                </a>
+                            }
+                        </div>
+                        @if (Model.ViDo != null && Model.KinhDo != null)
+                        {
+                            <div id="mapChiTiet" class="mt-2"></div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <h6 class="fw-bold">Mô tả</h6>
+            <p class="text-secondary mb-0" style="white-space:pre-line">@(string.IsNullOrWhiteSpace(Model.MoTa) ? "Người đăng chưa thêm mô tả." : Model.MoTa)</p>
+        </div>
+
+        <!-- Chủ đồ -->
+        <div class="cb-card p-3 mt-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-person-badge text-success"></i> Thông tin chủ đồ</h6>
+            <div class="d-flex align-items-center gap-3">
+                <a class="cb-owner-avatar" asp-controller="TaiKhoan" asp-action="ThongTin" asp-route-id="@Model.UserId"
+                   title="Xem uy tín của @tenChu">@tenChu.Trim().Substring(0, 1).ToUpper()</a>
+                <div>
+                    <div class="fw-bold">
+                        <a class="cb-owner-link" asp-controller="TaiKhoan" asp-action="ThongTin" asp-route-id="@Model.UserId"
+                           title="Xem uy tín và các món đồ khác của @tenChu">
+                            @tenChu <i class="bi bi-box-arrow-up-right small"></i>
+                        </a>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.NguoiDung?.KhuVuc))
+                    {
+                        <div class="small text-muted"><i class="bi bi-geo-alt"></i> @Model.NguoiDung.KhuVuc</div>
+                    }
+                    <div class="small mt-1">
+                        @if (soDanhGia > 0)
+                        {
+                            <span class="cb-stars">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    if (diem >= i) { <i class="bi bi-star-fill"></i> }
+                                    else if (diem >= i - 0.5) { <i class="bi bi-star-half"></i> }
+                                    else { <i class="bi bi-star"></i> }
+                                }
+                            </span>
+                            <strong class="ms-1">@diem.ToString("0.0")/5</strong>
+                            <span class="text-muted">(@soDanhGia đánh giá)</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted"><i class="bi bi-star"></i> Chưa có đánh giá</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== CỘT PHẢI ========== -->
+    <div class="col-lg-5">
+        <div class="cb-card p-3 p-md-4 cb-action">
+
+            @if (!userId.HasValue)
+            {
+                <div class="text-center py-3">
+                    <i class="bi bi-person-lock text-success" style="font-size:2.5rem"></i>
+                    <h5 class="fw-bold mt-2">Đăng nhập để gửi đề nghị</h5>
+                    <p class="text-muted">Bạn cần có tài khoản để trao đổi hoặc nhận món đồ này.</p>
+                    <a class="btn cb-btn-primary w-100 mb-2" asp-controller="TaiKhoan" asp-action="DangNhap">
+                        <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+                    </a>
+                    <a class="btn cb-btn-outline w-100" asp-controller="TaiKhoan" asp-action="DangKy">Tạo tài khoản mới</a>
+                </div>
+            }
+            else if (vaiTroId == 1)
+            {
+                <div class="text-center py-3">
+                    <i class="bi bi-shield-check text-success" style="font-size:2.5rem"></i>
+                    <h5 class="fw-bold mt-2">Chế độ xem Quản trị viên</h5>
+                    <p class="text-muted mb-3">Bạn đang xem trước bài đăng của sinh viên.</p>
+                    <a class="btn cb-btn-primary w-100" asp-controller="Admin" asp-action="MonDo">
+                        <i class="bi bi-speedometer2"></i> Về Quản lý món đồ
+                    </a>
+                </div>
+            }
+            else if (laChuDo)
+            {
+                <div class="text-center py-3">
+                    <i class="bi bi-emoji-smile text-success" style="font-size:2.5rem"></i>
+                    <h5 class="fw-bold mt-2">Đây là món đồ của bạn</h5>
+                    <p class="text-muted mb-3">Bạn có thể theo dõi và quản lý món đồ trong Kho đồ của tôi.</p>
+                    <a class="btn cb-btn-primary w-100" asp-controller="MonDo" asp-action="CuaToi">
+                        <i class="bi bi-box-seam"></i> Đến Kho đồ của tôi
+                    </a>
+                </div>
+            }
+            else
+            {
+                if (Model.TrangThai == "DangHienThi")
+                {
+                    <h5 class="fw-bold mb-1">
+                        <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift") text-success"></i>
+                        @(traoDoi ? "Gửi đề nghị trao đổi" : "Xin nhận món đồ này")
+                    </h5>
+                    <p class="text-muted small mb-3">
+                        @(traoDoi ? "Chọn món bạn muốn đưa ra để đổi (tối đa 2 món), có thể đề xuất bù thêm tiền nếu chênh lệch giá trị."
+                                  : "Món đồ này được cho tặng. Hãy gửi lời nhắn để chủ đồ biết lý do bạn cần nó.")
+                    </p>
+
+                    <form asp-controller="DeNghi" asp-action="TaoDeNghi" method="post" id="formDeNghi">
+                        <input type="hidden" name="monDoNhanId" value="@Model.MonDoId" />
+
+                        @if (traoDoi)
+                        {
+                            <label class="form-label fw-semibold">Món đồ của bạn <span class="text-muted fw-normal">(chọn 1–2 món)</span></label>
+                            @if (monDoCuaToi.Any())
+                            {
+                                <div class="cb-pick-list mb-1">
+                                    @foreach (var d in monDoCuaToi)
+                                    {
+                                        <label class="cb-pick" for="pick@(d.MonDoId)">
+                                            <input class="form-check-input cb-pick-input m-0" type="checkbox"
+                                                   name="monDoDuaRaIds" value="@d.MonDoId" id="pick@(d.MonDoId)" />
+                                            <img src="@AnhUrl(d.HinhAnh)" alt="@d.TenMonDo"
+                                                 onerror="this.onerror=null;this.src='@placeholder';" />
+                                            <span class="flex-grow-1">
+                                                <span class="d-block fw-semibold">@d.TenMonDo</span>
+                                                <span class="small text-muted">Độ mới @d.PhanTramDoMoi%</span>
+                                            </span>
+                                        </label>
+                                    }
+                                </div>
+                                <div id="pickMsg" class="small text-danger mb-2" style="display:none"></div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-warning small">
+                                    Bạn chưa có món nào đang hiển thị để đổi.
+                                    <a asp-controller="MonDo" asp-action="Create" class="fw-semibold">Đăng món ngay</a>
+                                </div>
+                            }
+
+                            <!-- Thương lượng tiền bù thêm -->
+                            <div class="mb-3 mt-2">
+                                <label for="tienBuThem" class="form-label fw-semibold">Đề xuất tiền bù thêm <span class="text-muted fw-normal">(tuỳ chọn)</span></label>
+                                <div class="input-group">
+                                    <input type="number" name="tienBuThem" id="tienBuThem" class="form-control" value="0" min="0" step="5000" />
+                                    <span class="input-group-text">VNĐ</span>
+                                </div>
+                                <div class="form-text">Nhập 0 nếu trao đổi ngang giá.</div>
+                            </div>
+                        }
+
+                        <div class="mb-3 mt-2">
+                            <label for="loiNhan" class="form-label fw-semibold">Lời nhắn</label>
+                            <textarea name="loiNhan" id="loiNhan" class="form-control" rows="3" maxlength="500"
+                                      placeholder="@(traoDoi ? "Giới thiệu ngắn về món bạn muốn đổi, thời gian có thể gặp…" : "Vì sao bạn cần món đồ này, thời gian có thể nhận…")"></textarea>
+                        </div>
+
+                        <button type="submit" class="btn cb-btn-primary w-100 py-2"
+                                @(traoDoi && !monDoCuaToi.Any() ? "disabled" : null)>
+                            <i class="bi bi-send"></i> @(traoDoi ? "Gửi đề nghị trao đổi" : "Gửi đề nghị nhận tặng")
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <div class="text-center py-3">
+                        <i class="bi bi-hourglass-split text-warning" style="font-size:2.5rem"></i>
+                        <h5 class="fw-bold mt-2">Hiện chưa nhận đề nghị</h5>
+                        <p class="text-muted mb-0">Món đồ đang ở trạng thái <strong>@NhanTrangThai(Model.TrangThai)</strong>.</p>
+                    </div>
+                }
+
+                <!-- Báo cáo vi phạm -->
+                <hr class="my-3" />
+                <button class="btn btn-link text-muted text-decoration-none p-0 small" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#collapseBaoCao" aria-expanded="false" aria-controls="collapseBaoCao">
+                    <i class="bi bi-flag"></i> Báo cáo vi phạm
+                </button>
+                <div class="collapse mt-2" id="collapseBaoCao">
+                    <form asp-controller="DeNghi" asp-action="BaoCao" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="monDoId" value="@Model.MonDoId" />
+                        <input type="text" name="lyDo" class="form-control form-control-sm" required maxlength="300"
+                               placeholder="Nhập lý do báo cáo…" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger flex-shrink-0">Gửi</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (function () {
+            @if (Model.ViDo != null && Model.KinhDo != null)
+            {
+                <text>
+                var mChiTiet = L.map('mapChiTiet').setView([@Model.ViDo, @Model.KinhDo], 16);
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles © Esri',
+                    maxZoom: 18
+                }).addTo(mChiTiet);
+                L.marker([@Model.ViDo, @Model.KinhDo]).addTo(mChiTiet)
+                    .bindPopup("@Html.Raw((Model.KhuVucGiaoNhan ?? "Điểm hẹn giao nhận").Replace("\"", "'"))")
+                    .openPopup();
+                </text>
+            }
+
+            var form = document.getElementById('formDeNghi');
+            if (!form) return;
+            var inputs = form.querySelectorAll('.cb-pick-input');
+            if (!inputs.length) return;
+            var msg = document.getElementById('pickMsg');
+
+            function show(text) {
+                msg.textContent = text;
+                msg.style.display = text ? 'block' : 'none';
+            }
+
+            inputs.forEach(function (cb) {
+                cb.addEventListener('change', function () {
+                    var checked = form.querySelectorAll('.cb-pick-input:checked').length;
+                    if (checked > 2) {
+                        cb.checked = false;
+                        show('Bạn chỉ được chọn tối đa 2 món.');
+                    } else {
+                        show('');
+                    }
+                });
+            });
+
+            form.addEventListener('submit', function (e) {
+                if (form.querySelectorAll('.cb-pick-input:checked').length === 0) {
+                    e.preventDefault();
+                    show('Vui lòng chọn ít nhất 1 món để trao đổi.');
+                }
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,407 @@
+@using CampusBarter.Models
+@{
+    ViewData["Title"] = "Đề nghị trao đổi";
+    ViewData["TuHienThongBao"] = true;
+
+    var deNghiNhan = ViewBag.DeNghiNhan as List<DeNghiTraoDoi> ?? new List<DeNghiTraoDoi>();
+    var deNghiGui = ViewBag.DeNghiGui as List<DeNghiTraoDoi> ?? new List<DeNghiTraoDoi>();
+    var daDanhGiaIds = ViewBag.DaDanhGiaIds as List<int> ?? new List<int>();
+
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'>" +
+              "<rect width='96' height='96' fill='#D1FAE5'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'>" +
+              "<path d='M30 38 L48 28 L66 38 L66 58 L48 68 L30 58 Z'/><path d='M30 38 L48 48 L66 38'/><path d='M48 48 L48 68'/></g></svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;
+    }
+
+    string NhanTrangThai(string tt) => tt switch
+    {
+        "ChoPhanHoi" => "Chờ phản hồi",
+        "DaChapNhan" => "Đã chấp nhận",
+        "DangChoXacNhan" => "Đang chờ xác nhận",
+        "HoanTat" => "Hoàn tất",
+        "TuChoi" => "Đã từ chối",
+        "DaHuy" => "Đã hủy",
+        _ => tt
+    };
+
+    string IconTrangThai(string tt) => tt switch
+    {
+        "ChoPhanHoi" => "bi-hourglass-split",
+        "DaChapNhan" => "bi-check-circle",
+        "DangChoXacNhan" => "bi-clock-history",
+        "HoanTat" => "bi-patch-check",
+        "TuChoi" => "bi-x-circle",
+        "DaHuy" => "bi-slash-circle",
+        _ => "bi-circle"
+    };
+}
+
+@section Styles {
+    <style>
+        .dn-tabs { gap: .5rem; background: #fff; border: 1px solid var(--cb-border); border-radius: 999px; padding: .35rem; display: inline-flex; box-shadow: var(--cb-shadow); }
+        .dn-tabs .nav-link {
+            border-radius: 999px; color: var(--cb-muted); font-weight: 600; padding: .55rem 1.2rem;
+            display: inline-flex; align-items: center; gap: .5rem;
+        }
+        .dn-tabs .nav-link:hover { color: var(--cb-primary-dark); }
+        .dn-tabs .nav-link.active { background: var(--cb-primary); color: #fff; box-shadow: 0 4px 12px rgba(16, 185, 129, .3); }
+        .dn-count { background: #E2E8F0; color: #475569; border-radius: 999px; font-size: .75rem; font-weight: 700; padding: .1rem .55rem; }
+        .dn-tabs .nav-link.active .dn-count { background: rgba(255, 255, 255, .25); color: #fff; }
+
+        .dn-card { padding: 1.1rem 1.25rem; transform: none !important; }
+        .dn-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .dn-loai-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .dn-loai-nhantang { background: #D1FAE5; color: #047857; }
+        .dn-st-chophanhoi { background: #FEF3C7; color: #92400E; }
+        .dn-st-dachapnhan { background: #DBEAFE; color: #1E40AF; }
+        .dn-st-dangchoxacnhan { background: #EDE9FE; color: #5B21B6; }
+        .dn-st-hoantat { background: #D1FAE5; color: #065F46; }
+        .dn-st-tuchoi { background: #FEE2E2; color: #991B1B; }
+        .dn-st-dahuy { background: #F1F5F9; color: #64748B; }
+        .dn-date { color: var(--cb-muted); font-size: .82rem; }
+
+        .dn-label { font-size: .72rem; color: var(--cb-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; margin-bottom: .35rem; }
+        .dn-person { font-weight: 700; }
+        .dn-avatar {
+            width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+            background: linear-gradient(135deg, #10B981, #059669); color: #fff; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+
+        .dn-item {
+            display: flex; align-items: center; gap: .65rem;
+            border: 1px solid var(--cb-border); border-radius: 10px; padding: .45rem .65rem; background: #F8FAFC;
+        }
+        .dn-item img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; background: #ECFDF5; flex-shrink: 0; }
+        .dn-item a { font-weight: 600; color: var(--cb-text); text-decoration: none; }
+        .dn-item a:hover { color: var(--cb-primary-dark); text-decoration: underline; }
+        .dn-item + .dn-item { margin-top: .4rem; }
+
+        .dn-quote {
+            background: #F8FAFC; border-left: 3px solid var(--cb-primary);
+            border-radius: 0 10px 10px 0; padding: .6rem .85rem; color: #334155; white-space: pre-line; word-break: break-word;
+        }
+        .dn-note { color: var(--cb-muted); font-size: .85rem; }
+
+        .dn-actions { border-top: 1px dashed var(--cb-border); margin-top: 1rem; padding-top: .9rem; }
+        .dn-rate { background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; padding: .75rem .9rem; }
+        .dn-rate .form-select, .dn-rate .form-control { border-radius: 8px; border-color: var(--cb-border); }
+        .dn-rate .form-select:focus, .dn-rate .form-control:focus { border-color: var(--cb-primary); box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .15); }
+        .dn-stars { color: #F59E0B; }
+
+        .dn-empty { text-align: center; padding: 3rem 1rem; color: var(--cb-muted); }
+        .dn-empty i { font-size: 3.2rem; color: #A7F3D0; }
+    </style>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h3 class="fw-bold mb-1"><i class="bi bi-arrow-left-right text-success"></i> Đề nghị trao đổi</h3>
+        <div class="text-muted">Theo dõi, thương lượng, nhắn tin và xử lý các đề nghị bạn nhận được hoặc đã gửi đi.</div>
+    </div>
+    <a class="btn cb-btn-outline" asp-controller="MonDo" asp-action="Index"><i class="bi bi-compass"></i> Khám phá thêm</a>
+</div>
+
+@if (TempData["ThanhCong"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show cb-alert cb-alert-success" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show cb-alert cb-alert-success" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show cb-alert cb-alert-danger" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<!-- Tabs -->
+<ul class="nav nav-pills dn-tabs mb-4" id="dnTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tabNhan-btn" data-bs-toggle="pill" data-bs-target="#paneNhan"
+                type="button" role="tab" aria-controls="paneNhan" aria-selected="true">
+            <i class="bi bi-inbox"></i> Đề nghị nhận được <span class="dn-count">@deNghiNhan.Count</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tabGui-btn" data-bs-toggle="pill" data-bs-target="#paneGui"
+                type="button" role="tab" aria-controls="paneGui" aria-selected="false">
+            <i class="bi bi-send"></i> Đề nghị đã gửi <span class="dn-count">@deNghiGui.Count</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    @foreach (var laNhan in new[] { true, false })
+    {
+        var ds = laNhan ? deNghiNhan : deNghiGui;
+        var paneId = laNhan ? "paneNhan" : "paneGui";
+
+        <div class="tab-pane fade @(laNhan ? "show active" : "")" id="@paneId" role="tabpanel" aria-labelledby="@(paneId == "paneNhan" ? "tabNhan-btn" : "tabGui-btn")" tabindex="0">
+
+            @if (!ds.Any())
+            {
+                <div class="cb-card dn-empty" style="transform:none">
+                    <i class="bi @(laNhan ? "bi-inbox" : "bi-send")"></i>
+                    <h5 class="fw-bold text-dark mt-3">@(laNhan ? "Chưa có đề nghị nào gửi đến bạn" : "Bạn chưa gửi đề nghị nào")</h5>
+                    <p class="mb-3">
+                        @(laNhan ? "Khi có người quan tâm món đồ của bạn, đề nghị sẽ xuất hiện ở đây."
+                                 : "Hãy khám phá các món đồ và gửi đề nghị trao đổi hoặc xin nhận tặng.")
+                    </p>
+                    <a class="btn cb-btn-primary" asp-controller="MonDo" asp-action="@(laNhan ? "Create" : "Index")">
+                        <i class="bi @(laNhan ? "bi-plus-circle" : "bi-compass")"></i> @(laNhan ? "Đăng món đồ" : "Khám phá món đồ")
+                    </a>
+                </div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var dn in ds)
+                    {
+                        bool traoDoi = dn.LoaiDeNghi == "TraoDoi";
+                        var nguoiKia = laNhan ? dn.NguoiGui : dn.NguoiNhan;
+                        var tenNguoiKia = nguoiKia?.HoTen ?? "Ẩn danh";
+                        var monDua = dn.DanhSachChiTiet?.Where(ct => ct.MonDo != null).ToList();
+                        bool daDanhGia = daDanhGiaIds.Contains(dn.DeNghiId);
+                        var stClass = "dn-st-" + (dn.TrangThai ?? "").ToLower();
+
+                        <div class="col-12 col-xl-6">
+                            <div class="cb-card dn-card h-100">
+
+                                <!-- Đầu card -->
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <span class="badge dn-tag @(traoDoi ? "dn-loai-traodoi" : "dn-loai-nhantang")">
+                                            <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i>
+                                            @(traoDoi ? "Trao đổi" : "Xin nhận tặng")
+                                        </span>
+                                        <span class="badge dn-tag @stClass">
+                                            <i class="bi @IconTrangThai(dn.TrangThai)"></i> @NhanTrangThai(dn.TrangThai)
+                                        </span>
+                                        @if (traoDoi && dn.TienBuThem > 0)
+                                        {
+                                            <span class="badge dn-tag bg-warning text-dark">
+                                                <i class="bi bi-cash-coin"></i> Bù thêm: @dn.TienBuThem.ToString("N0") đ
+                                            </span>
+                                        }
+                                    </div>
+                                    <span class="dn-date"><i class="bi bi-calendar3"></i> @dn.NgayTao.ToString("dd/MM/yyyy HH:mm")</span>
+                                </div>
+
+                                <!-- Người liên quan -->
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="dn-avatar">@tenNguoiKia.Trim().Substring(0, 1).ToUpper()</span>
+                                        <div>
+                                            <div class="dn-label mb-0">@(laNhan ? "Người gửi" : "Chủ món đồ")</div>
+                                            <div class="dn-person">@tenNguoiKia</div>
+                                        </div>
+                                    </div>
+                                    <!-- Nút Nhắn tin trực tuyến -->
+                                    <a asp-controller="TinNhan" asp-action="PhongChat" asp-route-deNghiId="@dn.DeNghiId"
+                                       class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-chat-dots-fill"></i> Nhắn tin
+                                    </a>
+                                </div>
+
+                                <!-- Món được yêu cầu -->
+                                <div class="mb-3">
+                                    <div class="dn-label">@(laNhan ? "Món đồ được yêu cầu (của bạn)" : "Món đồ bạn yêu cầu")</div>
+                                    <div class="dn-item">
+                                        <img src="@AnhUrl(dn.MonDoNhan?.HinhAnh)" alt="@dn.MonDoNhan?.TenMonDo"
+                                             onerror="this.onerror=null;this.src='@placeholder';" />
+                                        <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@dn.MonDoNhanId">
+                                            @(dn.MonDoNhan?.TenMonDo ?? "Món đồ không còn tồn tại")
+                                        </a>
+                                    </div>
+                                </div>
+
+                                <!-- Món đưa ra đổi -->
+                                @if (traoDoi)
+                                {
+                                    <div class="mb-3">
+                                        <div class="dn-label">@(laNhan ? "Món đối tác đưa ra để đổi" : "Món bạn đưa ra để đổi")</div>
+                                        @if (monDua != null && monDua.Any())
+                                        {
+                                            foreach (var ct in monDua)
+                                            {
+                                                <div class="dn-item">
+                                                    <img src="@AnhUrl(ct.MonDo.HinhAnh)" alt="@ct.MonDo.TenMonDo"
+                                                         onerror="this.onerror=null;this.src='@placeholder';" />
+                                                    <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@ct.MonDo.MonDoId">@ct.MonDo.TenMonDo</a>
+                                                </div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <div class="dn-note">Chưa có món nào được đính kèm.</div>
+                                        }
+                                    </div>
+                                }
+
+                                <!-- Lời nhắn -->
+                                <div class="mb-1">
+                                    <div class="dn-label">Lời nhắn</div>
+                                    @if (!string.IsNullOrWhiteSpace(dn.LoiNhan))
+                                    {
+                                        <div class="dn-quote">@dn.LoiNhan</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="dn-note">Không có lời nhắn.</div>
+                                    }
+                                </div>
+
+                                <!-- Xem lịch sử -->
+                                <div class="text-end mt-3">
+                                    <a asp-controller="DeNghi" asp-action="LichSu" asp-route-id="@dn.DeNghiId"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-clock-history"></i> Xem lịch sử
+                                    </a>
+                                </div>
+
+                                <!-- Hành động -->
+                                @if (dn.TrangThai == "ChoPhanHoi")
+                                {
+                                    <div class="dn-actions">
+                                        @if (traoDoi)
+                                        {
+                                            <form asp-controller="DeNghi" asp-action="TraGiaLai" method="post" class="row g-2 align-items-center mb-3 bg-light p-2 rounded-3 border">
+                                                <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                                <div class="col-12 small fw-semibold text-dark">
+                                                    <i class="bi bi-cash-coin text-warning"></i> Thương lượng tiền bù thêm (VNĐ):
+                                                </div>
+                                                <div class="col-sm-5">
+                                                    <input type="number" name="tienBuThemMoi" value="@dn.TienBuThem" min="0" step="5000" class="form-control form-control-sm" />
+                                                </div>
+                                                <div class="col-sm-4">
+                                                    <input type="text" name="loiNhan" class="form-control form-control-sm" placeholder="Ghi chú giá..." />
+                                                </div>
+                                                <div class="col-sm-3 d-grid">
+                                                    <button type="submit" class="btn btn-sm btn-warning fw-semibold">Trả giá</button>
+                                                </div>
+                                            </form>
+                                        }
+
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @if (laNhan)
+                                            {
+                                                <form asp-controller="DeNghi" asp-action="ChapNhan" method="post" class="m-0"
+                                                      onsubmit="return confirm('Chấp nhận đề nghị này?');">
+                                                    <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                                    <button type="submit" class="btn btn-sm cb-btn-primary"><i class="bi bi-check-lg"></i> Chấp nhận</button>
+                                                </form>
+                                                <form asp-controller="DeNghi" asp-action="TuChoi" method="post" class="m-0"
+                                                      onsubmit="return confirm('Bạn chắc chắn muốn từ chối đề nghị này?');">
+                                                    <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> Từ chối</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <form asp-controller="DeNghi" asp-action="Huy" method="post" class="m-0"
+                                                      onsubmit="return confirm('Bạn chắc chắn muốn hủy đề nghị này?');">
+                                                    <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-slash-circle"></i> Hủy đề nghị</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                else if (dn.TrangThai == "DaChapNhan" || dn.TrangThai == "DangChoXacNhan")
+                                {
+                                    <div class="dn-actions">
+                                        <div class="dn-note mb-2">
+                                            <i class="bi bi-info-circle"></i>
+                                            @(dn.TrangThai == "DaChapNhan"
+                                                ? "Hãy hẹn gặp trong campus để giao nhận, sau đó xác nhận hoàn tất."
+                                                : "Một bên đã xác nhận. Giao dịch hoàn tất khi cả hai bên xác nhận.")
+                                        </div>
+                                        <form asp-controller="DeNghi" asp-action="HoanTat" method="post" class="m-0"
+                                              onsubmit="return confirm('Xác nhận bạn đã giao nhận xong món đồ?');">
+                                            <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                            <button type="submit" class="btn btn-sm cb-btn-primary"><i class="bi bi-patch-check"></i> Xác nhận hoàn tất</button>
+                                        </form>
+                                    </div>
+                                }
+                                else if (dn.TrangThai == "HoanTat")
+                                {
+                                    <div class="dn-actions">
+                                        @if (!daDanhGia)
+                                        {
+                                            <div class="dn-rate">
+                                                <div class="fw-semibold mb-2"><i class="bi bi-star-fill dn-stars"></i> Đánh giá @tenNguoiKia</div>
+                                                <form asp-controller="DeNghi" asp-action="DanhGia" method="post" class="row g-2 align-items-center m-0">
+                                                    <input type="hidden" name="deNghiId" value="@dn.DeNghiId" />
+                                                    <div class="col-sm-4">
+                                                        <select name="soSao" class="form-select form-select-sm" aria-label="Số sao">
+                                                            <option value="5" selected>★★★★★ Tuyệt vời</option>
+                                                            <option value="4">★★★★ Tốt</option>
+                                                            <option value="3">★★★ Bình thường</option>
+                                                            <option value="2">★★ Chưa tốt</option>
+                                                            <option value="1">★ Tệ</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-sm-5">
+                                                        <input type="text" name="nhanXet" class="form-control form-control-sm" maxlength="300"
+                                                               placeholder="Nhận xét ngắn về giao dịch…" />
+                                                    </div>
+                                                    <div class="col-sm-3 d-grid">
+                                                        <button type="submit" class="btn btn-sm cb-btn-primary"><i class="bi bi-send"></i> Gửi</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="dn-note"><i class="bi bi-check2-circle text-success"></i> Bạn đã đánh giá giao dịch này. Cảm ơn bạn!</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var KEY = 'cbDeNghiTab';
+            var tabs = document.querySelectorAll('#dnTabs [data-bs-toggle="pill"]');
+
+            try {
+                var saved = sessionStorage.getItem(KEY);
+                if (saved) {
+                    var btn = document.querySelector('#dnTabs [data-bs-target="' + saved + '"]');
+                    if (btn) bootstrap.Tab.getOrCreateInstance(btn).show();
+                }
+            } catch (e) { }
+
+            tabs.forEach(function (t) {
+                t.addEventListener('shown.bs.tab', function (ev) {
+                    try { sessionStorage.setItem(KEY, ev.target.getAttribute('data-bs-target')); } catch (e) { }
+                });
+            });
+        })();
+    </script>
+}

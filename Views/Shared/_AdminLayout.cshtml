@@ -1,0 +1,113 @@
+@{
+    var hoTen = Context.Session.GetString("HoTen");
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+
+    // View nào tự hiển thị thông báo thì đặt ViewData["TuHienThongBao"] = true để layout không hiện lại
+    bool viewTuHienThongBao = ViewData["TuHienThongBao"] as bool? ?? false;
+
+    string Active(string c) => string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Quản trị Campus Barter</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/css/campusbarter.css" rel="stylesheet" asp-append-version="true" />
+
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="cb-body">
+
+    <div class="cb-admin-wrap">
+
+        <!-- Sidebar -->
+        <aside class="cb-sidebar" id="cbSidebar">
+            <a class="cb-brand cb-brand-light" asp-controller="Admin" asp-action="Index">
+                <i class="bi bi-recycle"></i> Campus<span>Barter</span>
+            </a>
+            <div class="cb-sidebar-tag">KHU VỰC QUẢN TRỊ</div>
+
+            <nav class="nav flex-column cb-side-nav">
+                <a class="nav-link @Active("Admin")" asp-controller="Admin" asp-action="Index">
+                    <i class="bi bi-speedometer2"></i> Bảng điều khiển
+                </a>
+                <a class="nav-link @Active("DanhMuc")" asp-controller="DanhMuc" asp-action="Index">
+                    <i class="bi bi-tags"></i> Quản lý danh mục
+                </a>
+                <a class="nav-link @Active("AdminMonDo")" asp-controller="AdminMonDo" asp-action="Index">
+                    <i class="bi bi-box-seam"></i> Quản lý món đồ
+                </a>
+                <a class="nav-link @Active("AdminGiaoDich")" asp-controller="AdminGiaoDich" asp-action="Index">
+                    <i class="bi bi-arrow-left-right"></i> Giám sát giao dịch
+                </a>
+                <a class="nav-link @Active("NguoiDung")" asp-controller="NguoiDung" asp-action="Index">
+                    <i class="bi bi-people"></i> Quản lý người dùng
+                </a>
+                <a class="nav-link @Active("BaoCao")" asp-controller="BaoCao" asp-action="Index">
+                    <i class="bi bi-flag"></i> Báo cáo vi phạm
+                </a>
+            </nav>
+
+            <div class="cb-sidebar-bottom">
+                <a class="nav-link" asp-controller="MonDo" asp-action="Index">
+                    <i class="bi bi-house"></i> Về trang người dùng
+                </a>
+                <a class="nav-link text-danger-emphasis" asp-controller="TaiKhoan" asp-action="DangXuat">
+                    <i class="bi bi-box-arrow-right"></i> Đăng xuất
+                </a>
+            </div>
+        </aside>
+
+        <!-- Nội dung -->
+        <div class="cb-admin-content">
+            <header class="cb-admin-topbar">
+                <button class="btn btn-light d-lg-none" type="button"
+                        onclick="document.getElementById('cbSidebar').classList.toggle('show')" aria-label="Mở menu">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <h1 class="cb-admin-title">@ViewData["Title"]</h1>
+                <a class="cb-user ms-auto text-decoration-none" asp-controller="TaiKhoan" asp-action="HoSo" title="Hồ sơ cá nhân">
+                    <span class="cb-avatar">@((hoTen ?? "A").Trim().Substring(0, 1).ToUpper())</span>
+                    <span class="cb-user-name">@hoTen <span class="badge cb-badge cb-badge-admin ms-1">Quản trị viên</span></span>
+                </a>
+            </header>
+
+            <main class="cb-admin-main">
+                @if (!viewTuHienThongBao)
+                {
+                    if (TempData["ThanhCong"] != null)
+                    {
+                        <div class="alert cb-alert cb-alert-success alert-dismissible fade show" role="alert">
+                            <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                        </div>
+                    }
+                    if (TempData["ThongBao"] != null)
+                    {
+                        <div class="alert cb-alert cb-alert-success alert-dismissible fade show" role="alert">
+                            <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                        </div>
+                    }
+                    if (TempData["Loi"] != null)
+                    {
+                        <div class="alert cb-alert cb-alert-danger alert-dismissible fade show" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                        </div>
+                    }
+                }
+
+                @RenderBody()
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

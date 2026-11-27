@@ -1,0 +1,242 @@
+@model IEnumerable<CampusBarter.Models.MonDo>
+@{
+    ViewData["Title"] = "Bảng điều khiển";
+
+    var ds = Model?.ToList() ?? new List<CampusBarter.Models.MonDo>();
+
+    // Ảnh placeholder nhỏ (SVG nhúng sẵn)
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'>" +
+              "<rect width='96' height='96' fill='#D1FAE5'/>" +
+              "<g fill='none' stroke='#059669' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'>" +
+              "<path d='M30 38 L48 28 L66 38 L66 58 L48 68 L30 58 Z'/><path d='M30 38 L48 48 L66 38'/><path d='M48 48 L48 68'/></g></svg>";
+    var placeholder = "data:image/svg+xml;utf8," + Uri.EscapeDataString(svg);
+
+    string AnhUrl(string? h)
+    {
+        if (string.IsNullOrWhiteSpace(h)) return placeholder;
+        if (h.StartsWith("http", StringComparison.OrdinalIgnoreCase) || h.StartsWith("/")) return h;
+        return "/images/mondo/" + h;   // chỉnh lại nếu bạn lưu ảnh ở thư mục khác
+    }
+
+    var kpis = new[]
+    {
+        new { Nhan = "Tổng người dùng",    Gia = ViewBag.TongNguoiDung,    Icon = "bi-people",          Mau = "#10B981", Nen = "#D1FAE5" },
+        new { Nhan = "Tổng món đồ",        Gia = ViewBag.TongMonDo,        Icon = "bi-box-seam",        Mau = "#059669", Nen = "#A7F3D0" },
+        new { Nhan = "Món chờ duyệt",      Gia = ViewBag.MonChoDuyet,      Icon = "bi-hourglass-split", Mau = "#D97706", Nen = "#FEF3C7" },
+        new { Nhan = "Báo cáo chờ xử lý",  Gia = ViewBag.BaoCaoChoXuLy,    Icon = "bi-flag",            Mau = "#DC2626", Nen = "#FEE2E2" },
+        new { Nhan = "Giao dịch hoàn tất", Gia = ViewBag.GiaoDichHoanTat,  Icon = "bi-patch-check",     Mau = "#2563EB", Nen = "#DBEAFE" }
+    };
+}
+
+@section Styles {
+    <style>
+        .ad-kpi { background: #fff; border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); padding: 1.1rem 1.2rem; height: 100%; display: flex; align-items: center; gap: .9rem; }
+        .ad-kpi-icon { width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0; }
+        .ad-kpi .so { font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: #0F172A; }
+        .ad-kpi .nhan { color: #64748B; font-size: .85rem; }
+
+        .ad-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .ad-card .card-header {
+            background: #fff; border-bottom: 2px solid #10B981; font-weight: 600; color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .ad-chart-box { position: relative; height: 290px; }
+
+        .ad-thumb { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; background: #ECFDF5; }
+        .ad-table th { color: #64748B; font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+        .ad-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .ad-tag-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .ad-tag-chotang { background: #D1FAE5; color: #047857; }
+        .ad-btn { background: #10B981; border-color: #10B981; color: #fff; }
+        .ad-btn:hover { background: #059669; border-color: #059669; color: #fff; }
+        .ad-empty { text-align: center; padding: 2.5rem 1rem; color: #64748B; }
+        .ad-empty i { font-size: 3rem; color: #A7F3D0; }
+    </style>
+}
+
+<!-- 5 thẻ KPI -->
+<div class="row g-3 mb-4">
+    @foreach (var k in kpis)
+    {
+        <div class="col-6 col-md-4 col-xl">
+            <div class="ad-kpi">
+                <div class="ad-kpi-icon" style="background:@k.Nen; color:@k.Mau;">
+                    <i class="bi @k.Icon"></i>
+                </div>
+                <div>
+                    <div class="so">@(k.Gia ?? 0)</div>
+                    <div class="nhan">@k.Nhan</div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Hàng 2 biểu đồ -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="card ad-card h-100">
+            <div class="card-header py-3">
+                <i class="bi bi-bar-chart-line me-2"></i>Số lượng món đồ theo danh mục
+            </div>
+            <div class="card-body">
+                <div class="ad-chart-box">
+                    <canvas id="chartDanhMuc"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card ad-card h-100">
+            <div class="card-header py-3">
+                <i class="bi bi-pie-chart me-2"></i>Tỷ lệ Trao đổi và Cho tặng
+            </div>
+            <div class="card-body">
+                <div class="ad-chart-box">
+                    <canvas id="chartHinhThuc"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bảng món đồ chờ duyệt -->
+<div class="card ad-card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-hourglass-split me-2"></i>Món đồ chờ duyệt</span>
+        <span class="badge rounded-pill" style="background:#059669;">@ds.Count</span>
+    </div>
+    <div class="card-body p-0">
+        @if (!ds.Any())
+        {
+            <div class="ad-empty">
+                <i class="bi bi-check2-circle"></i>
+                <h6 class="fw-bold text-dark mt-3 mb-1">Không có món đồ nào chờ duyệt</h6>
+                <div>Mọi bài đăng đã được xử lý.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 ad-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Món đồ</th>
+                            <th>Danh mục</th>
+                            <th>Người đăng</th>
+                            <th>Hình thức</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in ds)
+                        {
+                            bool traoDoi = m.HinhThuc == "TraoDoi";
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <img class="ad-thumb" src="@AnhUrl(m.HinhAnh)" alt="@m.TenMonDo"
+                                             onerror="this.onerror=null;this.src='@placeholder';" />
+                                        <div>
+                                            <a asp-controller="MonDo" asp-action="ChiTiet" asp-route-id="@m.MonDoId"
+                                               class="fw-semibold text-decoration-none" style="color:#0F172A;">@m.TenMonDo</a>
+                                            @if (!string.IsNullOrWhiteSpace(m.TinhTrang))
+                                            {
+                                                <div class="small text-muted">@m.TinhTrang</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@(m.DanhMuc?.TenDanhMuc ?? "—")</td>
+                                <td>@(m.NguoiDung?.HoTen ?? "—")</td>
+                                <td>
+                                    <span class="badge ad-tag @(traoDoi ? "ad-tag-traodoi" : "ad-tag-chotang")">
+                                        <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i>
+                                        @(traoDoi ? "Trao đổi" : "Cho tặng")
+                                    </span>
+                                </td>
+                                <td class="text-end pe-4">
+                                    <div class="d-inline-flex gap-2">
+                                        <form asp-controller="Admin" asp-action="XuLyDuyet" method="post" class="m-0"
+                                              onsubmit="return confirm('Duyệt món đồ này để hiển thị công khai?');">
+                                            <input type="hidden" name="id" value="@m.MonDoId" />
+                                            <input type="hidden" name="trangThai" value="DangHienThi" />
+                                            <button type="submit" class="btn btn-sm ad-btn">
+                                                <i class="bi bi-check-lg"></i> Duyệt
+                                            </button>
+                                        </form>
+                                        <form asp-controller="Admin" asp-action="XuLyDuyet" method="post" class="m-0"
+                                              onsubmit="return confirm('Bạn chắc chắn muốn từ chối món đồ này?');">
+                                            <input type="hidden" name="id" value="@m.MonDoId" />
+                                            <input type="hidden" name="trangThai" value="TuChoi" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-x-lg"></i> Từ chối
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            var labelsDanhMuc = @Html.Raw(ViewBag.LabelsDanhMucJson ?? "[]");
+            var dataDanhMuc   = @Html.Raw(ViewBag.DataDanhMucJson ?? "[]");
+            var dataHinhThuc  = @Html.Raw(ViewBag.DataHinhThucJson ?? "[0,0]");
+
+            // Biểu đồ cột: món đồ theo danh mục
+            new Chart(document.getElementById('chartDanhMuc'), {
+                type: 'bar',
+                data: {
+                    labels: labelsDanhMuc,
+                    datasets: [{
+                        label: 'Số món đồ',
+                        data: dataDanhMuc,
+                        backgroundColor: '#10B981',
+                        hoverBackgroundColor: '#059669',
+                        borderRadius: 8,
+                        maxBarThickness: 48
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E2E8F0' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // Biểu đồ tròn: Trao đổi vs Cho tặng
+            new Chart(document.getElementById('chartHinhThuc'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Trao đổi', 'Cho tặng'],
+                    datasets: [{
+                        data: dataHinhThuc,
+                        backgroundColor: ['#10B981', '#A7F3D0'],
+                        hoverBackgroundColor: ['#059669', '#6EE7B7'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '62%',
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        })();
+    </script>
+}

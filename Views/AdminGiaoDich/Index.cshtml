@@ -1,0 +1,194 @@
+@model IEnumerable<CampusBarter.Models.DeNghiTraoDoi>
+@{
+    ViewData["Title"] = "Giám sát giao dịch";
+    ViewData["TuHienThongBao"] = true;   // view tự hiển thị thông báo, layout không hiện lại
+
+    var ds = Model?.ToList() ?? new List<CampusBarter.Models.DeNghiTraoDoi>();
+    string ttLoc = ViewBag.TrangThai as string ?? "";
+
+    var trangThais = new[] { "ChoPhanHoi", "DaChapNhan", "DangChoXacNhan", "HoanTat", "TuChoi", "DaHuy" };
+
+    string NhanTrangThai(string? tt) => tt switch
+    {
+        "ChoPhanHoi" => "Chờ phản hồi",
+        "DaChapNhan" => "Đã chấp nhận",
+        "DangChoXacNhan" => "Đang chờ xác nhận",
+        "HoanTat" => "Hoàn tất",
+        "TuChoi" => "Đã từ chối",
+        "DaHuy" => "Đã hủy",
+        _ => tt ?? ""
+    };
+
+    string BadgeClass(string? tt) => "ag-st-" + (tt ?? "").ToLower();
+}
+
+@section Styles {
+    <style>
+        .ag-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .ag-card .card-header {
+            background: #fff; border-bottom: 2px solid #10B981; font-weight: 600; color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .ag-filter .form-select:focus, .ag-cancel .form-control:focus {
+            border-color: #10B981; box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .2);
+        }
+        .ag-btn { background: #10B981; border-color: #10B981; color: #fff; }
+        .ag-btn:hover { background: #059669; border-color: #059669; color: #fff; }
+        .ag-table th { color: #64748B; font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+        .ag-tag { font-weight: 600; padding: .4em .75em; border-radius: 999px; font-size: .75rem; }
+        .ag-loai-traodoi { background: #DBEAFE; color: #1D4ED8; }
+        .ag-loai-nhantang { background: #D1FAE5; color: #047857; }
+        .ag-st-chophanhoi { background: #FEF3C7; color: #92400E; }
+        .ag-st-dachapnhan { background: #DBEAFE; color: #1E40AF; }
+        .ag-st-dangchoxacnhan { background: #EDE9FE; color: #5B21B6; }
+        .ag-st-hoantat { background: #D1FAE5; color: #065F46; }
+        .ag-st-tuchoi { background: #FEE2E2; color: #991B1B; }
+        .ag-st-dahuy { background: #F1F5F9; color: #64748B; }
+        .ag-cancel { min-width: 230px; }
+        .ag-empty { text-align: center; padding: 2.5rem 1rem; color: #64748B; }
+        .ag-empty i { font-size: 3rem; color: #A7F3D0; }
+    </style>
+}
+
+@if (TempData["ThanhCong"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThanhCong"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["ThongBao"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+@if (TempData["Loi"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<!-- Thanh lọc -->
+<div class="card ag-card mb-4">
+    <div class="card-body">
+        <form method="get" asp-controller="AdminGiaoDich" asp-action="Index" class="row g-2 align-items-end ag-filter">
+            <div class="col-md-5 col-lg-4">
+                <label class="form-label small text-muted mb-1" for="trangThai">Trạng thái giao dịch</label>
+                <select class="form-select" id="trangThai" name="trangThai">
+                    <option value="">Tất cả trạng thái</option>
+                    @foreach (var tt in trangThais)
+                    {
+                        <option value="@tt" selected="@(ttLoc == tt)">@NhanTrangThai(tt)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn ag-btn"><i class="bi bi-funnel"></i> Lọc</button>
+                <a class="btn btn-outline-secondary" asp-controller="AdminGiaoDich" asp-action="Index" title="Xóa bộ lọc">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Bảng giao dịch -->
+<div class="card ag-card">
+    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-arrow-left-right me-2"></i>Danh sách giao dịch</span>
+        <span class="badge rounded-pill" style="background:#059669;">@ds.Count</span>
+    </div>
+    <div class="card-body p-0">
+        @if (!ds.Any())
+        {
+            <div class="ag-empty">
+                <i class="bi bi-inbox"></i>
+                <h6 class="fw-bold text-dark mt-3 mb-1">Không có giao dịch nào</h6>
+                <div>Thử đổi bộ lọc trạng thái.</div>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 ag-table">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Mã</th>
+                            <th>Người gửi → Người nhận</th>
+                            <th>Món yêu cầu</th>
+                            <th>Món đưa ra đổi</th>
+                            <th>Loại</th>
+                            <th>Trạng thái</th>
+                            <th>Ngày tạo</th>
+                            <th class="text-end pe-4">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var dn in ds)
+                        {
+                            bool traoDoi = dn.LoaiDeNghi == "TraoDoi";
+                            var monDua = dn.DanhSachChiTiet?.Where(ct => ct.MonDo != null).ToList();
+                            bool treo = dn.TrangThai == "ChoPhanHoi" || dn.TrangThai == "DaChapNhan" || dn.TrangThai == "DangChoXacNhan";
+                            <tr>
+                                <td class="ps-4 fw-semibold">
+                                    <a asp-controller="DeNghi" asp-action="LichSu" asp-route-id="@dn.DeNghiId"
+                                       class="text-decoration-none" style="color:#059669;" title="Xem lịch sử">#@dn.DeNghiId</a>
+                                </td>
+                                <td>
+                                    <span class="fw-semibold">@(dn.NguoiGui?.HoTen ?? "—")</span>
+                                    <i class="bi bi-arrow-right mx-1 text-muted"></i>
+                                    <span class="fw-semibold">@(dn.NguoiNhan?.HoTen ?? "—")</span>
+                                </td>
+                                <td>@(dn.MonDoNhan?.TenMonDo ?? "—")</td>
+                                <td>
+                                    @if (monDua != null && monDua.Any())
+                                    {
+                                        foreach (var ct in monDua)
+                                        {
+                                            <span class="badge rounded-pill me-1 mb-1" style="background:#059669;">@ct.MonDo.TenMonDo</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge ag-tag @(traoDoi ? "ag-loai-traodoi" : "ag-loai-nhantang")">
+                                        <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift")"></i>
+                                        @(traoDoi ? "Trao đổi" : "Xin nhận tặng")
+                                    </span>
+                                </td>
+                                <td><span class="badge ag-tag @BadgeClass(dn.TrangThai)">@NhanTrangThai(dn.TrangThai)</span></td>
+                                <td class="text-nowrap">@dn.NgayTao.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="text-end pe-4">
+                                    @if (treo)
+                                    {
+                                        <form asp-controller="AdminGiaoDich" asp-action="HuyGiaoDichTreo" method="post"
+                                              class="m-0 d-inline-flex gap-1 ag-cancel"
+                                              onsubmit="return confirm('Hủy giao dịch #@dn.DeNghiId và mở khóa các món đồ liên quan?');">
+                                            <input type="hidden" name="id" value="@dn.DeNghiId" />
+                                            <input type="text" name="ghiChu" class="form-control form-control-sm" maxlength="300"
+                                                   placeholder="Lý do hủy..." />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
+                                                <i class="bi bi-unlock"></i> Hủy &amp; Mở khóa
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

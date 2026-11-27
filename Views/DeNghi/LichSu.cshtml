@@ -1,0 +1,205 @@
+@model CampusBarter.Models.DeNghiTraoDoi
+@{
+    ViewData["Title"] = $"Lịch sử đề nghị #{Model.DeNghiId}";
+
+    var lichSu = Model.DanhSachLichSu?.OrderBy(x => x.ThoiGian).ToList()
+                 ?? new List<CampusBarter.Models.LichSuTrangThai>();
+
+    bool traoDoi = Model.LoaiDeNghi == "TraoDoi";
+
+    string NhanTrangThai(string? tt) => tt switch
+    {
+        "ChoPhanHoi" => "Chờ phản hồi",
+        "DaChapNhan" => "Đã chấp nhận",
+        "DangChoXacNhan" => "Đang chờ xác nhận",
+        "HoanTat" => "Hoàn tất",
+        "TuChoi" => "Đã từ chối",
+        "DaHuy" => "Đã hủy",
+        null or "" => "Khởi tạo",
+        _ => tt
+    };
+
+    string BadgeClass(string? tt) => tt switch
+    {
+        "ChoPhanHoi" => "bg-warning text-dark",
+        "DaChapNhan" => "bg-primary",
+        "DangChoXacNhan" => "bg-info text-dark",
+        "HoanTat" => "bg-success",
+        "TuChoi" => "bg-danger",
+        "DaHuy" => "bg-secondary",
+        _ => "bg-light text-dark border"
+    };
+}
+
+@section Styles {
+    <style>
+        .ls-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .ls-card .card-header {
+            background: #fff;
+            border-bottom: 2px solid #10B981;
+            font-weight: 600;
+            color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .btn-recycle-outline { border-color: #10B981; color: #059669; }
+        .btn-recycle-outline:hover { background: #10B981; border-color: #10B981; color: #fff; }
+
+        .timeline { position: relative; padding-left: 2rem; margin: 0; list-style: none; }
+        .timeline::before {
+            content: "";
+            position: absolute;
+            left: 11px;
+            top: 4px;
+            bottom: 4px;
+            width: 3px;
+            background: #a7f3d0;
+            border-radius: 2px;
+        }
+        .timeline-item { position: relative; margin-bottom: 1.5rem; }
+        .timeline-item:last-child { margin-bottom: 0; }
+        .timeline-dot {
+            position: absolute;
+            left: -2rem;
+            top: 2px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #10B981;
+            color: #fff;
+            font-size: .75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 0 4px #ecfdf5;
+        }
+        .timeline-item:last-child .timeline-dot { background: #059669; }
+        .timeline-content {
+            background: #f8fafc;
+            border-left: 3px solid #10B981;
+            border-radius: 8px;
+            padding: .75rem 1rem;
+        }
+    </style>
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0" style="color:#059669;">
+        <i class="bi bi-clock-history me-2"></i>Lịch sử đề nghị #@Model.DeNghiId
+    </h3>
+    <a asp-controller="DeNghi" asp-action="Index" class="btn btn-recycle-outline">
+        <i class="bi bi-arrow-left me-1"></i>Quay lại
+    </a>
+</div>
+
+<!-- Thẻ tóm tắt giao dịch -->
+<div class="card ls-card mb-4">
+    <div class="card-header py-3">
+        <i class="bi bi-info-circle me-2"></i>Tóm tắt giao dịch
+    </div>
+    <div class="card-body p-4">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <small class="text-muted d-block">Mã đề nghị</small>
+                <strong>#@Model.DeNghiId</strong>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Loại đề nghị</small>
+                <strong>
+                    <i class="bi @(traoDoi ? "bi-arrow-left-right" : "bi-gift") me-1" style="color:#10B981;"></i>
+                    @(traoDoi ? "Trao đổi" : "Xin nhận tặng")
+                </strong>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Trạng thái hiện tại</small>
+                <span class="badge @BadgeClass(Model.TrangThai)">@NhanTrangThai(Model.TrangThai)</span>
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Người gửi</small>
+                <i class="bi bi-person-up me-1" style="color:#10B981;"></i>@(Model.NguoiGui?.HoTen ?? "—")
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Người nhận</small>
+                <i class="bi bi-person-down me-1" style="color:#10B981;"></i>@(Model.NguoiNhan?.HoTen ?? "—")
+            </div>
+            <div class="col-md-4">
+                <small class="text-muted d-block">Món yêu cầu</small>
+                <i class="bi bi-box-seam me-1" style="color:#10B981;"></i>@(Model.MonDoNhan?.TenMonDo ?? "—")
+            </div>
+
+            <div class="col-12">
+                <small class="text-muted d-block mb-1">Các món đưa ra</small>
+                @if (Model.DanhSachChiTiet != null && Model.DanhSachChiTiet.Any(ct => ct.MonDo != null))
+                {
+                    foreach (var ct in Model.DanhSachChiTiet.Where(ct => ct.MonDo != null))
+                    {
+                        <span class="badge rounded-pill me-1" style="background:#059669;">
+                            <i class="bi bi-gift me-1"></i>@ct.MonDo.TenMonDo
+                        </span>
+                    }
+                }
+                else
+                {
+                    <span class="text-muted">Không có (đề nghị không kèm món đồ đổi)</span>
+                }
+            </div>
+
+            <div class="col-12">
+                <small class="text-muted d-block">Lời nhắn</small>
+                @if (!string.IsNullOrWhiteSpace(Model.LoiNhan))
+                {
+                    <div class="p-2 rounded" style="background:#ecfdf5; white-space:pre-line;">
+                        <i class="bi bi-chat-left-text me-1" style="color:#10B981;"></i>@Model.LoiNhan
+                    </div>
+                }
+                else
+                {
+                    <span class="text-muted">Không có lời nhắn.</span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dòng thời gian -->
+<div class="card ls-card">
+    <div class="card-header py-3">
+        <i class="bi bi-diagram-3 me-2"></i>Dòng thời gian
+    </div>
+    <div class="card-body p-4">
+        @if (lichSu.Count == 0)
+        {
+            <p class="text-muted mb-0">Chưa có lịch sử thay đổi trạng thái.</p>
+        }
+        else
+        {
+            <ul class="timeline">
+                @foreach (var ls in lichSu)
+                {
+                    <li class="timeline-item">
+                        <span class="timeline-dot"><i class="bi bi-check-lg"></i></span>
+                        <div class="timeline-content">
+                            <small class="text-muted">
+                                <i class="bi bi-calendar-event me-1"></i>@ls.ThoiGian.ToString("dd/MM/yyyy HH:mm")
+                            </small>
+                            <div class="my-1">
+                                <span class="badge @BadgeClass(ls.TrangThaiCu)">@NhanTrangThai(ls.TrangThaiCu)</span>
+                                <i class="bi bi-arrow-right mx-1"></i>
+                                <span class="badge @BadgeClass(ls.TrangThaiMoi)">@NhanTrangThai(ls.TrangThaiMoi)</span>
+                            </div>
+                            <div class="small">
+                                <i class="bi bi-person me-1"></i>Thực hiện bởi:
+                                <strong>@(ls.NguoiThucHien?.HoTen ?? "Hệ thống")</strong>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(ls.GhiChu))
+                            {
+                                <div class="small text-muted mt-1">
+                                    <i class="bi bi-sticky me-1"></i>@ls.GhiChu
+                                </div>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>

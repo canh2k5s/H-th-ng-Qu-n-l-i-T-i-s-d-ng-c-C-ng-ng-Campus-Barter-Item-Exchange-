@@ -1,0 +1,107 @@
+@model IEnumerable<CampusBarter.Models.NguoiDung>
+@using CampusBarter.Models
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    var ds = (Model ?? Enumerable.Empty<NguoiDung>()).ToList();
+    int? toiId = Context.Session.GetInt32("UserId");
+    string tuKhoa = ViewBag.TuKhoa as string;
+}
+
+<div class="cb-card cb-static">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 border-bottom">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="bi bi-people text-success"></i> Danh sách người dùng</h5>
+            <div class="small text-muted mt-1">
+                @(string.IsNullOrWhiteSpace(tuKhoa) ? $"Tổng {ds.Count} tài khoản" : $"{ds.Count} kết quả cho \"{tuKhoa}\"")
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <form method="get" asp-controller="NguoiDung" asp-action="Index" class="input-group adm-search">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="tuKhoa" value="@ViewBag.TuKhoa" class="form-control" placeholder="Tìm theo tên, email, SĐT…" />
+                <button type="submit" class="btn cb-btn-primary">Tìm</button>
+            </form>
+            @if (!string.IsNullOrWhiteSpace(tuKhoa))
+            {
+                <a class="btn btn-light border" asp-controller="NguoiDung" asp-action="Index"><i class="bi bi-x-circle"></i> Xóa lọc</a>
+            }
+            <a class="btn cb-btn-primary" asp-controller="NguoiDung" asp-action="Create"><i class="bi bi-plus-lg"></i> Thêm mới</a>
+        </div>
+    </div>
+
+    @if (ds.Any())
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 adm-table">
+                <thead>
+                    <tr>
+                        <th class="ps-3">ID</th>
+                        <th>Họ tên</th>
+                        <th>Email</th>
+                        <th>Số điện thoại</th>
+                        <th>Khu vực</th>
+                        <th>Vai trò</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end pe-3">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ds)
+                    {
+                        bool laToi = toiId.HasValue && toiId.Value == item.UserId;
+                        bool laAdmin = item.VaiTroId == 1;
+                        var chuCai = string.IsNullOrWhiteSpace(item.HoTen) ? "?" : item.HoTen.Trim().Substring(0, 1).ToUpper();
+                        <tr class="@(item.TrangThai ? "" : "row-muted")">
+                            <td class="ps-3 adm-id">#@item.UserId</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="adm-avatar @(item.TrangThai ? "" : "locked")">@chuCai</div>
+                                    <div class="fw-bold">@item.HoTen @if (laToi) { <span class="small text-muted fw-normal">(Bạn)</span> }</div>
+                                </div>
+                            </td>
+                            <td>@item.Email</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.SoDienThoai) ? "—" : item.SoDienThoai)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.KhuVuc) ? "—" : item.KhuVuc)</td>
+                            <td>
+                                <span class="badge cb-badge @(laAdmin ? "cb-badge-vaitro-admin" : "cb-badge-vaitro-user")">
+                                    @(item.VaiTro?.TenVaiTro ?? (laAdmin ? "Admin" : "User"))
+                                </span>
+                            </td>
+                            <td>
+                                @if (item.TrangThai)
+                                {
+                                    <span class="badge cb-badge cb-badge-on"><i class="bi bi-check-circle"></i> Hoạt động</span>
+                                }
+                                else
+                                {
+                                    <span class="badge cb-badge cb-badge-locked"><i class="bi bi-lock"></i> Đã khóa</span>
+                                }
+                            </td>
+                            <td class="text-end pe-3">
+                                <div class="d-inline-flex gap-2">
+                                    <a class="btn btn-sm cb-btn-outline" asp-controller="NguoiDung" asp-action="Edit" asp-route-id="@item.UserId">
+                                        <i class="bi bi-pencil-square"></i> Sửa
+                                    </a>
+                                    @if (!laToi)
+                                    {
+                                        <a class="btn btn-sm btn-outline-danger" asp-controller="NguoiDung" asp-action="Delete" asp-route-id="@item.UserId">
+                                            <i class="bi bi-trash"></i> Xóa
+                                        </a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center text-muted py-5">
+            <i class="bi bi-people" style="font-size:3rem;color:#A7F3D0"></i>
+            <div class="fw-bold text-dark mt-2">Không tìm thấy người dùng nào</div>
+        </div>
+    }
+</div>

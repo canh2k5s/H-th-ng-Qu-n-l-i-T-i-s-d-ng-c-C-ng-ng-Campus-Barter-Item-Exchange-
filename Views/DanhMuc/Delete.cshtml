@@ -1,0 +1,65 @@
+@model CampusBarter.Models.DanhMuc
+@{
+    ViewData["Title"] = "Xóa danh mục";
+    int soMon = Model.DanhSachMonDo?.Count ?? 0;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+        <div class="cb-card cb-static p-3 p-md-4">
+            <div class="text-center mb-3">
+                <i class="bi bi-trash3 text-danger" style="font-size:2.6rem"></i>
+                <h5 class="fw-bold mt-2 mb-1">Bạn chắc chắn muốn xóa danh mục này?</h5>
+                <p class="text-muted small mb-0">Hành động này không thể hoàn tác.</p>
+            </div>
+
+            @if (ViewBag.Loi != null)
+            {
+                <div class="alert cb-alert cb-alert-danger" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>@ViewBag.Loi
+                </div>
+            }
+
+            <dl class="row mb-3">
+                <dt class="col-sm-4 text-muted fw-semibold">Mã danh mục</dt>
+                <dd class="col-sm-8">#@Model.DanhMucId</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Tên danh mục</dt>
+                <dd class="col-sm-8 fw-bold">@Model.TenDanhMuc</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Mô tả</dt>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.MoTa) ? "—" : Model.MoTa)</dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Số món đồ</dt>
+                <dd class="col-sm-8"><span class="badge tag-count">@soMon</span></dd>
+                <dt class="col-sm-4 text-muted fw-semibold">Trạng thái</dt>
+                <dd class="col-sm-8">
+                    @if (Model.TrangThai)
+                    {
+                        <span class="badge cb-badge cb-badge-on">Đang hoạt động</span>
+                    }
+                    else
+                    {
+                        <span class="badge cb-badge cb-badge-off">Tạm ẩn</span>
+                    }
+                </dd>
+            </dl>
+
+            @if (soMon > 0)
+            {
+                <div class="alert alert-warning small" role="alert">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Danh mục này đang có <strong>@soMon món đồ</strong>. Nên chuyển sang <strong>Tạm ẩn</strong> (nút Sửa) thay vì xóa.
+                </div>
+            }
+
+            <form asp-controller="DanhMuc" asp-action="Delete" asp-route-id="@Model.DanhMucId" method="post" class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger px-4"><i class="bi bi-trash"></i> Xác nhận xóa</button>
+                <a class="btn btn-light border" asp-controller="DanhMuc" asp-action="Index">Hủy</a>
+                @if (soMon > 0)
+                {
+                    <a class="btn cb-btn-outline ms-auto" asp-controller="DanhMuc" asp-action="Edit" asp-route-id="@Model.DanhMucId">
+                        <i class="bi bi-pencil-square"></i> Sửa / tạm ẩn
+                    </a>
+                }
+            </form>
+        </div>
+    </div>
+</div>

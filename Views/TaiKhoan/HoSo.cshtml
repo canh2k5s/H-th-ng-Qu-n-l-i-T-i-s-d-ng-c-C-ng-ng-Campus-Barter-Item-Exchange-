@@ -1,0 +1,218 @@
+@model CampusBarter.Models.NguoiDung
+@{
+    ViewData["Title"] = "Hồ sơ cá nhân";
+    ViewData["TuHienThongBao"] = true;   // trang tự hiển thị thông báo, layout không hiện lại
+    if (Context.Session.GetInt32("VaiTroId") == 1)
+    {
+        Layout = "_AdminLayout";
+    }
+
+    var danhGias = ViewBag.DanhSachDanhGia as List<CampusBarter.Models.DanhGia> ?? new();
+    double diemTb = ViewBag.DiemTrungBinh != null ? Convert.ToDouble(ViewBag.DiemTrungBinh) : 0;
+    int soGiaoDich = ViewBag.SoGiaoDichHoanTat != null ? Convert.ToInt32(ViewBag.SoGiaoDichHoanTat) : 0;
+    string chuCai = string.IsNullOrWhiteSpace(Model.HoTen) ? "?" : Model.HoTen.Trim().Substring(0, 1).ToUpper();
+    int saoLamTron = (int)Math.Round(diemTb, MidpointRounding.AwayFromZero);
+}
+
+@section Styles {
+    <style>
+        .hs-avatar {
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #10B981, #059669);
+            color: #fff;
+            font-size: 2.6rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            box-shadow: 0 6px 16px rgba(16, 185, 129, .35);
+        }
+        .hs-card { border: 0; border-radius: 14px; box-shadow: 0 2px 12px rgba(0, 0, 0, .06); }
+        .hs-card .card-header {
+            background: #fff;
+            border-bottom: 2px solid #10B981;
+            font-weight: 600;
+            color: #059669;
+            border-radius: 14px 14px 0 0;
+        }
+        .hs-star { color: #f5b301; }
+        .hs-stat {
+            background: #ecfdf5;
+            border-radius: 10px;
+            padding: .75rem;
+            text-align: center;
+        }
+        .hs-stat .so { font-size: 1.4rem; font-weight: 700; color: #059669; }
+        .hs-review { border-left: 3px solid #10B981; background: #f8fafc; border-radius: 6px; }
+        .btn-recycle { background: #10B981; border-color: #10B981; color: #fff; }
+        .btn-recycle:hover { background: #059669; border-color: #059669; color: #fff; }
+        .hs-card .form-control:focus {
+            border-color: #10B981;
+            box-shadow: 0 0 0 .2rem rgba(16, 185, 129, .2);
+        }
+    </style>
+}
+
+<div class="container py-4">
+    <h3 class="mb-4" style="color:#059669;">
+        <i class="bi bi-person-circle me-2"></i>Hồ sơ cá nhân
+    </h3>
+
+    @if (TempData["ThongBao"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["ThongBao"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+        </div>
+    }
+    @if (TempData["Loi"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Loi"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+        </div>
+    }
+
+    <div class="row g-4">
+        <!-- CỘT TRÁI: Thẻ hồ sơ & uy tín -->
+        <div class="col-lg-5">
+            <div class="card hs-card">
+                <div class="card-body text-center p-4">
+                    <div class="hs-avatar mb-3">@chuCai</div>
+                    <h5 class="mb-1">@Model.HoTen</h5>
+                    <p class="text-muted mb-2">
+                        <i class="bi bi-envelope me-1"></i>@Model.Email
+                    </p>
+                    <span class="badge rounded-pill" style="background:#059669;">
+                        <i class="bi bi-shield-check me-1"></i>@(Model.VaiTro?.TenVaiTro ?? "Chưa phân vai trò")
+                    </span>
+
+                    <hr class="my-4" />
+
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="hs-stat">
+                                <div class="so">@diemTb.ToString("0.0") / 5</div>
+                                <div class="hs-star">
+                                    @for (int i = 1; i <= 5; i++)
+                                    {
+                                        <i class="bi @(i <= saoLamTron ? "bi-star-fill" : "bi-star")"></i>
+                                    }
+                                </div>
+                                <small class="text-muted">Điểm uy tín</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="hs-stat">
+                                <div class="so">@soGiaoDich</div>
+                                <i class="bi bi-arrow-left-right" style="color:#10B981;"></i>
+                                <div><small class="text-muted">Giao dịch hoàn tất</small></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-white border-0 px-4 pb-4 pt-0">
+                    <h6 class="mb-3" style="color:#059669;">
+                        <i class="bi bi-chat-quote me-1"></i>Nhận xét từ người dùng khác (@danhGias.Count)
+                    </h6>
+
+                    @if (danhGias.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Chưa có nhận xét nào.</p>
+                    }
+                    else
+                    {
+                        <div style="max-height: 340px; overflow-y: auto;">
+                            @foreach (var g in danhGias)
+                            {
+                                <div class="hs-review p-3 mb-2">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong>@(g.NguoiDanhGia?.HoTen ?? "Ẩn danh")</strong>
+                                        <span class="hs-star small">
+                                            @for (int i = 1; i <= 5; i++)
+                                            {
+                                                <i class="bi @(i <= g.SoSao ? "bi-star-fill" : "bi-star")"></i>
+                                            }
+                                        </span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(g.NhanXet))
+                                    {
+                                        <p class="mb-1 mt-1 small">@g.NhanXet</p>
+                                    }
+                                    <small class="text-muted">
+                                        <i class="bi bi-clock me-1"></i>@g.NgayTao.ToString("dd/MM/yyyy HH:mm")
+                                    </small>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: 2 form -->
+        <div class="col-lg-7">
+            <!-- Card 1: Cập nhật thông tin -->
+            <div class="card hs-card mb-4">
+                <div class="card-header py-3">
+                    <i class="bi bi-pencil-square me-2"></i>Cập nhật thông tin
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-controller="TaiKhoan" asp-action="CapNhatHoSo">
+                        <div class="mb-3">
+                            <label class="form-label" for="hoTen">Họ và tên</label>
+                            <input type="text" class="form-control" id="hoTen" name="hoTen"
+                                   value="@Model.HoTen" required maxlength="100" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="soDienThoai">Số điện thoại</label>
+                            <input type="tel" class="form-control" id="soDienThoai" name="soDienThoai"
+                                   value="@Model.SoDienThoai" maxlength="15" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="khuVuc">Khu vực</label>
+                            <input type="text" class="form-control" id="khuVuc" name="khuVuc"
+                                   value="@Model.KhuVuc" maxlength="100" />
+                        </div>
+                        <button type="submit" class="btn btn-recycle">
+                            <i class="bi bi-save me-1"></i>Lưu thay đổi
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Card 2: Đổi mật khẩu -->
+            <div class="card hs-card">
+                <div class="card-header py-3">
+                    <i class="bi bi-key me-2"></i>Đổi mật khẩu
+                </div>
+                <div class="card-body p-4">
+                    <form method="post" asp-controller="TaiKhoan" asp-action="DoiMatKhau">
+                        <div class="mb-3">
+                            <label class="form-label" for="matKhauCu">Mật khẩu hiện tại</label>
+                            <input type="password" class="form-control" id="matKhauCu" name="matKhauCu"
+                                   required autocomplete="current-password" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="matKhauMoi">Mật khẩu mới</label>
+                            <input type="password" class="form-control" id="matKhauMoi" name="matKhauMoi"
+                                   required minlength="6" autocomplete="new-password" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="xacNhanMatKhau">Xác nhận mật khẩu mới</label>
+                            <input type="password" class="form-control" id="xacNhanMatKhau" name="xacNhanMatKhau"
+                                   required minlength="6" autocomplete="new-password" />
+                        </div>
+                        <button type="submit" class="btn btn-recycle">
+                            <i class="bi bi-lock me-1"></i>Đổi mật khẩu
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
